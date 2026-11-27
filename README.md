@@ -65,7 +65,7 @@ RandomDream 是一款完全在设备端推理的壁纸应用。它把你的提�
 ## 快速开始
 
 ```bash
-git clone https://github.com/<your-account>/RandomDream.git
+git clone https://github.com/wiwcn/RandomDream.git
 cd RandomDream
 flutter pub get
 flutter analyze          # No issues found
