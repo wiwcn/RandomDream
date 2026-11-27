@@ -1,0 +1,213 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/constants.dart';
+import '../data/models/app_settings.dart';
+import '../data/models/generation_record.dart';
+import '../data/models/generation_request.dart';
+import '../data/models/inference_backend.dart';
+import '../data/repositories/history_repository.dart';
+import '../data/repositories/settings_repository.dart';
+import '../services/context/context_enricher.dart';
+import '../services/context/weather_provider.dart';
+import '../services/inference/inference_engine.dart';
+import '../services/inference/inference_scheduler.dart';
+import '../services/platform/random_dream_platform.dart';
+import '../services/wallpaper/uniqueness_guard.dart';
+import '../services/wallpaper/wallpaper_service.dart';
+
+class AppController extends ChangeNotifier {
+  AppController({RandomDreamPlatform? platform})
+      : platform = platform ?? RandomDreamPlatform(),
+        settingsRepository = SettingsRepository(platform ?? RandomDreamPlatform()),
+        historyRepository = HistoryRepository(platform ?? RandomDreamPlatform()),
+        wallpaperService = WallpaperService(platform ?? RandomDreamPlatform()),
+        scheduler = InferenceScheduler(platform ?? RandomDreamPlatform()) {
+    enricher = ContextEnricher(
+      weatherProvider: OpenMeteoWeatherProvider(this.platform),
+    );
+  }
+
+  final RandomDreamPlatform platform;
+  final SettingsRepository settingsRepository;
+  final HistoryRepository historyRepository;
+  final WallpaperService wallpaperService;
+  final InferenceScheduler scheduler;
+  late final ContextEnricher enricher;
+  final UniquenessGuard uniquenessGuard = UniquenessGuard();
+  final Random _random = Random();
+
+  AppSettings settings = const AppSettings();
+  List<GenerationRecord> records = const <GenerationRecord>[];
+  List<BackendCapability> capabilities = const <BackendCapability>[];
+  Map<String, dynamic> deviceInfo = const <String, dynamic>{};
+  GenerationProgress? progress;
+  bool isGenerating = false;
+  bool isInitialized = false;
+  String statusMessage = '准备就绪';
+  String? lastError;
+  String outputDirectory = '';
+
+  bool get isDemo => !platform.isNativeAvailable ||
+      capabilities.every((c) => c.backend == InferenceBackend.demoRenderer);
+
+  BackendCapability? get activeCapability {
+    for (final backend in <InferenceBackend>[
+      settings.preferredBackend,
+      InferenceBackend.qnnNpu,
+      InferenceBackend.mnnGpu,
+      InferenceBackend.mnnCpu,
+    ]) {
+      for (final capability in capabilities) {
+        if (capability.backend == backend && capability.available) {
+          return capability;
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<void> initialize() async {
+    if (isInitialized) return;
+    settings = await settingsRepository.load();
+    records = await historyRepository.load();
+    capabilities = await platform.getDeviceCapabilities();
+    deviceInfo = await platform.getDeviceInfo();
+    final dir = await platform.getStorageDirectory();
+    outputDirectory = dir ?? '${Directory.systemTemp.path}/randomdream';
+    await scheduler.applyPolicy(settings);
+    isInitialized = true;
+    notifyListeners();
+  }
+
+  Future<void> updateSettings(AppSettings next) async {
+    settings = await settingsRepository.update((_) => next);
+    await scheduler.applyPolicy(settings);
+    if (settings.autoRotate) {
+      scheduler.startDemoLoop(
+        settings: settings,
+        onTick: () => generateAndApply(),
+      );
+    } else {
+      scheduler.stop();
+    }
+    notifyListeners();
+  }
+
+  Future<GenerationRecord?> generateAndApply({
+    String? promptOverride,
+    String? referenceImagePath,
+    bool apply = true,
+  }) async {
+    if (isGenerating) return null;
+    isGenerating = true;
+    lastError = null;
+    statusMessage = '正在准备生成…';
+    progress = const GenerationProgress(
+      stage: GenerationStage.preparing,
+      progress: 0.02,
+    );
+    notifyListeners();
+
+    try {
+      final context = await enricher.build(settings);
+      final candidateSeed = _random.nextInt(0x7fffffff);
+      var request = GenerationRequest(
+        prompt: promptOverride?.trim().isNotEmpty == true
+            ? promptOverride!.trim()
+            : settings.promptTemplate,
+        negativePrompt: settings.negativePrompt,
+        referenceImagePath: referenceImagePath,
+        seed: candidateSeed,
+        width: AppConstants.defaultImageSize,
+        height: AppConstants.defaultImageSize,
+        steps: AppConstants.defaultSteps,
+        preferredBackend: settings.preferredBackend,
+        context: context,
+        applyContext: settings.contextAware,
+      );
+      request = request.copyWith(
+        seed: uniquenessGuard.makeUniqueSeed(request, candidateSeed),
+      );
+
+      final engine = InferenceEngineFactory(capabilities)
+          .resolve(settings.preferredBackend);
+      final outcome = await engine.generate(
+        request,
+        outputDirectory: outputDirectory,
+        onProgress: (p) {
+          progress = p;
+          statusMessage = p.stage.label;
+          notifyListeners();
+        },
+      );
+
+      final record = GenerationRecord(
+        id: '${outcome.seed}_${outcome.durationMs}',
+        prompt: request.prompt,
+        composedPrompt: request.composedPrompt,
+        seed: request.seed,
+        filePath: outcome.filePath,
+        createdAt: DateTime.now(),
+        backend: outcome.backend,
+        context: context,
+      );
+      await historyRepository.add(record);
+      records = historyRepository.records;
+      uniquenessGuard.accept(request);
+
+      if (apply) {
+        final success = await wallpaperService.apply(record, settings);
+        if (success) {
+          await historyRepository.markApplied(record.id);
+          records = historyRepository.records;
+          statusMessage = '壁纸已更新 · ${outcome.durationMs} ms';
+        } else {
+          statusMessage = wallpaperService.lastError ?? '壁纸替换失败';
+        }
+      } else {
+        statusMessage = '已生成 · ${outcome.durationMs} ms';
+      }
+      notifyListeners();
+      return record;
+    } catch (e) {
+      lastError = e.toString();
+      statusMessage = '生成失败';
+      debugPrint('Generation failed: $e');
+      notifyListeners();
+      return null;
+    } finally {
+      isGenerating = false;
+      progress = null;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> applyRecord(GenerationRecord record) async {
+    final success = await wallpaperService.apply(record, settings);
+    if (success) {
+      await historyRepository.markApplied(record.id);
+      records = historyRepository.records;
+      statusMessage = '已应用历史壁纸';
+      notifyListeners();
+    }
+    return success;
+  }
+
+  Future<void> clearHistory() async {
+    await historyRepository.clear();
+    records = const <GenerationRecord>[];
+    statusMessage = '历史记录已清空';
+    notifyListeners();
+  }
+
+  void setUserMood(String? mood) => enricher.setUserMood(mood);
+
+  @override
+  void dispose() {
+    scheduler.stop();
+    super.dispose();
+  }
+}
