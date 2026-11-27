@@ -3,40 +3,54 @@ import 'package:flutter/material.dart';
 import '../../data/models/inference_backend.dart';
 import '../../data/models/wallpaper_context.dart';
 import '../../state/app_controller.dart';
+import '../theme/app_theme.dart';
 import '../widgets/context_chips.dart';
 import '../widgets/wallpaper_image.dart';
 
+/// The home/"dream" screen. Layout follows GPT Mobile's chat list:
+/// a plain TopAppBar, a large headline, tonal ListItem cards on a soft
+/// surface, and an ExtendedFloatingActionButton for the main action.
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({Key? key, required this.controller, required this.onIndexChanged})
-      : super(key: key);
+  const HomeScreen({
+    Key? key,
+    required this.controller,
+    required this.onIndexChanged,
+  }) : super(key: key);
 
   final AppController controller;
   final ValueChanged<int> onIndexChanged;
 
   @override
   Widget build(BuildContext context) {
-    final record = controller.records.isEmpty ? null : controller.records.first;
-    final wallpaperContext = record?.context ??
-        WallpaperContext(
-          capturedAt: DateTime.now(),
-          season: WallpaperContext.seasonForMonth(DateTime.now().month),
-          timeOfDay: WallpaperContext.timeOfDayForHour(DateTime.now().hour),
-        );
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final containerLow = isDark
+        ? AppTheme.darkSurfaceContainerLow
+        : AppTheme.lightSurfaceContainerLow;
+    final record =
+        controller.records.isEmpty ? null : controller.records.first;
+    final WallpaperContext wallpaperContext =
+        record?.context ?? WallpaperContext(capturedAt: DateTime.now());
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('RandomDream'),
         actions: <Widget>[
           IconButton(
-            tooltip: '生成设置',
-            icon: const Icon(Icons.tune_outlined),
-            onPressed: () => onIndexChanged(1),
+            tooltip: '搜索',
+            icon: const Icon(Icons.search),
+            onPressed: () => onIndexChanged(2),
+          ),
+          IconButton(
+            tooltip: '设置',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => onIndexChanged(4),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: controller.isGenerating ? null : () => controller.generateAndApply(),
+        onPressed:
+            controller.isGenerating ? null : () => controller.generateAndApply(),
         icon: controller.isGenerating
             ? const SizedBox(
                 width: 18,
@@ -44,163 +58,115 @@ class HomeScreen extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             : const Icon(Icons.auto_awesome),
-        label: Text(controller.isGenerating ? '生成中…' : '生成并应用'),
+        label: Text(controller.isGenerating ? '生成中…' : '生成壁纸'),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: 0,
-        onDestinationSelected: onIndexChanged,
-        destinations: const <NavigationDestination>[
-          NavigationDestination(
-            icon: Icon(Icons.image_outlined),
-            selectedIcon: Icon(Icons.image),
-            label: '壁纸',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.edit_outlined),
-            selectedIcon: Icon(Icons.edit),
-            label: '创作',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_outlined),
-            selectedIcon: Icon(Icons.history),
-            label: '历史',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: '设置',
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          children: <Widget>[
-            Text(
-              '每次点亮屏幕，都是一张新的画',
-              style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 96),
+        children: <Widget>[
+          // Large headline (ChatsTitle in the reference).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 32, 20, 16),
+            child: Text(
+              '每次点亮\n都是一张新的画',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w400,
+                  ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              controller.statusMessage,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.primary,
+          ),
+
+          // Hero wallpaper card (tonal surface, rounded 20).
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: AspectRatio(
+                aspectRatio: 0.9,
+                child: WallpaperImage(
+                  filePath: record?.filePath,
+                  seed: record?.seed ?? 0,
+                  isNight: wallpaperContext.isNight ?? false,
+                ),
               ),
             ),
-            const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(28),
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    WallpaperImage(
-                      filePath: record?.filePath,
-                      seed: record?.seed ?? 0,
-                      isNight: wallpaperContext.isNight ?? false,
-                    ),
-                    Positioned(
-                      left: 12,
-                      top: 12,
-                      child: _Badge(
-                        label: controller.isDemo ? '演示渲染' : '端侧推理',
-                        icon: controller.isDemo
-                            ? Icons.science_outlined
-                            : Icons.memory_outlined,
-                      ),
-                    ),
-                    if (record != null)
-                      Positioned(
-                        right: 12,
-                        top: 12,
-                        child: _Badge(
-                          label: record.backend.shortLabel,
-                          icon: Icons.bolt_outlined,
+          ),
+
+          // Status + context tonal chips.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            child: Text(
+              controller.statusMessage,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: ContextChips(wallpaperContext: wallpaperContext),
+          ),
+
+          const SizedBox(height: 28),
+
+          // Section title like the reference's list heading.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              '最近生成',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Tonal ListItem cards.
+          ...controller.records.take(5).map(
+                (r) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: ListTile(
+                      tileColor: containerLow,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      leading: CircleAvatar(
+                        backgroundColor: scheme.secondaryContainer,
+                        child: Icon(
+                          Icons.image_outlined,
+                          size: 20,
+                          color: scheme.onSecondaryContainer,
                         ),
                       ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text('本次环境元素', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            ContextChips(wallpaperContext: wallpaperContext),
-            const SizedBox(height: 20),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text('最终提示词', style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 8),
-                    Text(
-                      record?.composedPrompt ??
-                          '${controller.settings.promptTemplate}（尚未生成）',
-                      style: theme.textTheme.bodyMedium,
+                      title: Text(
+                        r.prompt,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${r.backend.shortLabel} · ${_timeLabel(r.createdAt)}',
+                        maxLines: 1,
+                      ),
+                      trailing: r.appliedAsWallpaper
+                          ? Icon(Icons.check_circle,
+                              size: 20, color: scheme.primary)
+                          : const Icon(Icons.chevron_right),
+                      onTap: () => controller.applyRecord(r),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => onIndexChanged(1),
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('自定义提示词'),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => onIndexChanged(2),
-                    icon: const Icon(Icons.grid_view_outlined),
-                    label: const Text('查看历史'),
-                  ),
-                ),
-              ],
-            ),
-            if (controller.lastError != null) ...<Widget>[
-              const SizedBox(height: 12),
-              Text(
-                controller.lastError!,
-                style: TextStyle(color: theme.colorScheme.error),
               ),
-            ],
-          ],
-        ),
+        ],
       ),
     );
   }
-}
 
-class _Badge extends StatelessWidget {
-  const _Badge({required this.label, required this.icon});
-
-  final String label;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.42),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 14, color: Colors.white),
-          const SizedBox(width: 6),
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
-        ],
-      ),
-    );
+  String _timeLabel(DateTime time) {
+    final now = DateTime.now();
+    final diff = now.difference(time);
+    if (diff.inMinutes < 1) return '刚刚';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
+    if (diff.inHours < 24) return '${diff.inHours} 小时前';
+    return '${time.month}/${time.day}';
   }
 }

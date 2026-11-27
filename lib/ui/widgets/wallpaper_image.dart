@@ -2,8 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-/// Displays a generated wallpaper file, with a painted placeholder when no
-/// image has been generated yet or when the file has been removed.
+import '../theme/app_theme.dart';
+
+/// Displays a generated wallpaper file. When there is no image yet, shows a
+/// plain Material 3 surface placeholder (tonal surface + primary icon),
+/// matching the clean, card-free look of GPT Mobile.
 class WallpaperImage extends StatelessWidget {
   const WallpaperImage({
     Key? key,
@@ -34,31 +37,26 @@ class WallpaperImage extends StatelessWidget {
   }
 
   Widget _placeholder(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isNight
-              ? const <Color>[Color(0xFF0B1026), Color(0xFF2B3A67)]
-              : const <Color>[Color(0xFF9BB8E8), Color(0xFFF3E6D0)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final container = isDark
+        ? AppTheme.darkSurfaceContainer
+        : AppTheme.lightSurfaceContainer;
+    return Container(
+      color: container,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              isNight ? Icons.nights_stay_outlined : Icons.auto_awesome_outlined,
+              Icons.auto_awesome,
               size: 56,
-              color: Theme.of(context).colorScheme.onPrimaryContainer.withOpacity(0.7),
+              color: scheme.primary.withOpacity(0.7),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
               '首次生成后，这里会显示你的专属壁纸',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.white.withOpacity(0.85),
-                  ),
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 14),
             ),
           ],
         ),

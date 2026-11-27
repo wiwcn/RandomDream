@@ -8,12 +8,15 @@ import '../data/models/app_settings.dart';
 import '../data/models/generation_record.dart';
 import '../data/models/generation_request.dart';
 import '../data/models/inference_backend.dart';
+import '../data/models/market_model.dart';
 import '../data/repositories/history_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../services/context/context_enricher.dart';
 import '../services/context/weather_provider.dart';
 import '../services/inference/inference_engine.dart';
 import '../services/inference/inference_scheduler.dart';
+import '../services/model_market/market_catalog_service.dart';
+import '../services/model_market/model_download_service.dart';
 import '../services/platform/random_dream_platform.dart';
 import '../services/wallpaper/uniqueness_guard.dart';
 import '../services/wallpaper/wallpaper_service.dart';
@@ -37,6 +40,8 @@ class AppController extends ChangeNotifier {
   final InferenceScheduler scheduler;
   late final ContextEnricher enricher;
   final UniquenessGuard uniquenessGuard = UniquenessGuard();
+  final MarketCatalogService marketCatalog = MarketCatalogService();
+  final ModelDownloadService downloadService = ModelDownloadService();
   final Random _random = Random();
 
   AppSettings settings = const AppSettings();
@@ -49,6 +54,19 @@ class AppController extends ChangeNotifier {
   String statusMessage = '准备就绪';
   String? lastError;
   String outputDirectory = '';
+
+  List<MarketModel> marketModels = MarketCatalog.curated();
+  DownloadProgress? downloadProgress;
+  String? downloadingModelId;
+  bool marketLoading = false;
+  String? marketError;
+
+  String get modelsDirectory => outputDirectory.isEmpty
+      ? 'models'
+      : '${Directory(outputDirectory).parent.path}/models';
+
+  bool isModelInstalled(MarketModel model) =>
+      model.isInstalledAt('$modelsDirectory/${model.id}');
 
   bool get isDemo => !platform.isNativeAvailable ||
       capabilities.every((c) => c.backend == InferenceBackend.demoRenderer);
@@ -78,6 +96,7 @@ class AppController extends ChangeNotifier {
     final dir = await platform.getStorageDirectory();
     outputDirectory = dir ?? '${Directory.systemTemp.path}/randomdream';
     await scheduler.applyPolicy(settings);
+    refreshMarket();
     isInitialized = true;
     notifyListeners();
   }
@@ -205,9 +224,82 @@ class AppController extends ChangeNotifier {
 
   void setUserMood(String? mood) => enricher.setUserMood(mood);
 
+  /// Refreshes installation status of all market entries. Curated entries are
+  /// bundled in the app, so this works fully offline.
+  void refreshMarket() {
+    marketModels = List<MarketModel>.from(marketModels);
+    notifyListeners();
+  }
+
+  Future<void> downloadModel(MarketModel model) async {
+    if (downloadingModelId != null) return;
+    downloadingModelId = model.id;
+    downloadProgress = null;
+    marketError = null;
+    statusMessage = '正在下载 ${model.name}';
+    notifyListeners();
+    try {
+      await downloadService.download(
+        model,
+        modelsRoot: modelsDirectory,
+        onProgress: (progress) {
+          downloadProgress = progress;
+          notifyListeners();
+        },
+      );
+      statusMessage = '${model.name} 下载完成';
+    } catch (e) {
+      marketError = e.toString();
+      statusMessage = '下载失败';
+    } finally {
+      downloadingModelId = null;
+      downloadProgress = null;
+      refreshMarket();
+    }
+  }
+
+  void cancelDownload() {
+    downloadService.cancel();
+    statusMessage = '下载已取消';
+    notifyListeners();
+  }
+
+  Future<void> addCustomRepo({
+    required String repoId,
+    required MarketSource source,
+    InferenceBackend backend = InferenceBackend.mnnCpu,
+  }) async {
+    marketLoading = true;
+    marketError = null;
+    notifyListeners();
+    try {
+      final model = await marketCatalog.resolveRepo(
+        repoId: repoId.trim(),
+        source: source,
+        backend: backend,
+      );
+      marketModels = <MarketModel>[...marketModels, model];
+    } catch (e) {
+      marketError = e.toString();
+    } finally {
+      marketLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteModel(MarketModel model) async {
+    final dir = Directory('$modelsDirectory/${model.id}');
+    if (dir.existsSync()) {
+      await dir.delete(recursive: true);
+    }
+    statusMessage = '已删除 ${model.name}';
+    refreshMarket();
+  }
+
   @override
   void dispose() {
     scheduler.stop();
+    downloadService.cancel();
     super.dispose();
   }
 }

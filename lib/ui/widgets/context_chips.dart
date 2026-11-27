@@ -2,37 +2,58 @@ import 'package:flutter/material.dart';
 
 import '../../data/models/wallpaper_context.dart';
 
+/// Material 3 tonal chips that visualize the contextual elements injected
+/// into the prompt (season / time / weather / temperature). Styled after the
+/// plain, card-free MD3 language in GPT Mobile - no glass, no gradients.
 class ContextChips extends StatelessWidget {
-  const ContextChips({Key? key, required this.wallpaperContext}) : super(key: key);
+  const ContextChips({Key? key, required this.wallpaperContext})
+      : super(key: key);
 
   final WallpaperContext wallpaperContext;
 
   @override
   Widget build(BuildContext context) {
     final chips = <Widget>[];
-    _add(chips, Icons.calendar_today_outlined, _seasonLabel(wallpaperContext.season));
-    _add(chips, Icons.schedule_outlined, wallpaperContext.timeOfDay);
-    _add(chips, Icons.cloud_outlined, wallpaperContext.weatherCondition);
+    _add(context, chips, Icons.calendar_today_outlined,
+        _seasonLabel(wallpaperContext.season));
+    _add(context, chips, Icons.schedule_outlined, wallpaperContext.timeOfDay);
+    _add(context, chips, Icons.cloud_outlined,
+        wallpaperContext.weatherCondition);
     if (wallpaperContext.temperatureC != null) {
-      _add(chips, Icons.thermostat_outlined,
+      _add(context, chips, Icons.thermostat_outlined,
           '${wallpaperContext.temperatureC!.toStringAsFixed(0)}°C');
     }
     if (chips.isEmpty) {
-      return Text(
-        '未注入环境元素',
-        style: Theme.of(context).textTheme.bodySmall,
-      );
+      return Text('未注入环境元素', style: Theme.of(context).textTheme.bodySmall);
     }
-    return Wrap(spacing: 8, runSpacing: 6, children: chips);
+    return Wrap(spacing: 8, runSpacing: 8, children: chips);
   }
 
-  static void _add(List<Widget> chips, IconData icon, String? label) {
+  void _add(BuildContext context, List<Widget> chips, IconData icon, String? label) {
     if (label == null || label.isEmpty) return;
+    final scheme = Theme.of(context).colorScheme;
     chips.add(
-      Chip(
-        avatar: Icon(icon, size: 16),
-        label: Text(label),
-        visualDensity: VisualDensity.compact,
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(icon, size: 16, color: scheme.onSecondaryContainer),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: scheme.onSecondaryContainer,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
