@@ -4,7 +4,7 @@
 
 RandomDream 是一款完全在设备端推理的壁纸应用。它把你的提示词与当下的**天气、时间、季节**组合成上下文提示词，在手机本地生成图像，并自动替换主屏幕 / 锁屏壁纸。没有云端请求，没有账号，生成结果不离开设备。
 
-> 状态：**v0.1.0 — 首个公开版本：9:16 竖屏壁纸 + 应用内调试日志 + MNN 端侧扩散渲染器 + 82 个模型包 + 极简 Material You 界面**。
+> 状态：**v0.1.1 — 9:16 竖屏壁纸 + 应用内调试日志 + 后台模型下载 + MNN 端侧扩散渲染器 + 86 个模型包 + 极简 Material You 界面**。
 > 安装 `SD 1.5 · MNN` 模型包后，壁纸由设备端的 Stable Diffusion 1.5 模型真实生成；未安装时回退到演示渲染器。
 
 ## 界面截图
@@ -78,7 +78,7 @@ Material Theme Builder 配色、同一套 12 / 20 / 28 dp 圆角、同一套 Mat
 | --- | --- | --- | --- |
 | MNN CPU (ARM NEON) | Android | **已接入** | SD 1.5 pipeline 编入 APK，随 `MNN/stable-diffusion-v1-5-mnn` 模型出图 |
 | MNN GPU (Vulkan/OpenCL) | Android | 已接入 | 设置中可切换；设备无对应驱动时回退 CPU |
-| Qualcomm Hexagon NPU (QNN) | Android | 适配层就绪 | 需 QNN SDK 与 `.dlc` 模型；Hexagon V68+（骁龙 855 起） |
+| Qualcomm Hexagon NPU (QNN) | Android | 适配层就绪 | 需 QNN SDK 与 `.dlc` 模型；Hexagon V68+（骁龙 888 起） |
 | Apple Silicon Metal / Core ML | iOS / macOS | 预留 | iOS 不提供第三方改壁纸 API，仅保留推理接口 |
 | 演示渲染器 | 全部 | **可用** | 未安装模型时的确定性程序化绘制 |
 
@@ -142,6 +142,11 @@ flutter build apk --release -PdisableNativeInference
 - Android：应用私有目录 `files/models/`，支持 `.mnn` / `.dlc`
 - iOS：`Documents/randomdream/`，预留 `.mlmodelc`
 - 通过平台通道 `importModel` 导入；设置页提供入口说明
+- 内置市场 86 个包（MNN 通用/GPU 6 个 + MNN 风格 5 个 + SD 1.5 QNN 20 个 + SDXL QNN 46 个 + Anima 9 个），
+  详见 [docs/MODEL_PACKAGES.md](docs/MODEL_PACKAGES.md)
+
+下载走 Android 前台服务：点击下载后可退到后台或锁屏，通知栏实时显示进度，进程被系统回收后仍继续；
+文件以 `.part` + Range 断点续传，恢复后接着传。桌面/Web 自动回退到应用内下载器。
 
 ## 架构
 

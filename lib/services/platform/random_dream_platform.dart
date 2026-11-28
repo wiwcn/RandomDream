@@ -131,6 +131,41 @@ class RandomDreamPlatform {
   Future<void> importModel(String sourcePath) =>
       _invoke<void>('importModel', <String, dynamic>{'sourcePath': sourcePath});
 
+  /// Starts a native foreground-service download that survives the app being
+  /// backgrounded. [files] is a JSON array of {"path","size"} entries; [baseUrl]
+  /// is the resolved repository base and [destDir] the models root. Returns
+  /// false on web/desktop or when the service could not be started (the caller
+  /// then falls back to the in-process Dart downloader).
+  Future<bool> startModelDownload({
+    required String modelId,
+    required String modelName,
+    required String files,
+    required String baseUrl,
+    required String destDir,
+  }) async {
+    final result = await _invoke<bool>('startModelDownload', <String, dynamic>{
+      'modelId': modelId,
+      'modelName': modelName,
+      'files': files,
+      'baseUrl': baseUrl,
+      'destDir': destDir,
+    });
+    return result ?? false;
+  }
+
+  /// Polls the last published download status. Returns a map with a `state`
+  /// key (running/done/error/cancelled) or null when no download has run.
+  Future<Map<String, dynamic>?> queryModelDownload() async {
+    final raw = await _invoke<Map<dynamic, dynamic>>('queryModelDownload');
+    if (raw == null) return null;
+    return Map<String, dynamic>.from(raw);
+  }
+
+  Future<void> cancelModelDownload({String? modelId}) =>
+      _invoke<void>('cancelModelDownload', <String, dynamic>{
+        'modelId': modelId ?? '',
+      });
+
   Future<void> scheduleNightJob({
     required bool enabled,
     required int startHour,

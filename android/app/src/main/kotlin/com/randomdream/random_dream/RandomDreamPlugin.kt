@@ -76,6 +76,27 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
                 result.success(null)
             }
             "shareFile" -> shareFile(call, result)
+            "startModelDownload" -> startModelDownload(call, result)
+            "queryModelDownload" -> {
+                val raw = prefs.getString(ModelDownloadService.STATUS_KEY, null)
+                if (raw == null) {
+                    result.success(null)
+                } else {
+                    try {
+                        result.success(jsonToMap(org.json.JSONObject(raw)))
+                    } catch (_: Exception) {
+                        result.success(null)
+                    }
+                }
+            }
+            "cancelModelDownload" -> {
+                val intent = Intent(context, ModelDownloadService::class.java).apply {
+                    action = ModelDownloadService.ACTION_CANCEL
+                    putExtra("modelId", call.argument<String>("modelId") ?: "")
+                }
+                context.startService(intent)
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
@@ -292,5 +313,42 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
         } catch (e: Exception) {
             result.success(false)
         }
+    }
+
+    private fun startModelDownload(call: MethodCall, result: MethodChannel.Result) {
+        val modelId = call.argument<String>("modelId")
+        val files = call.argument<String>("files")
+        val baseUrl = call.argument<String>("baseUrl")
+        val destDir = call.argument<String>("destDir")
+        if (modelId == null || files == null || baseUrl == null || destDir == null) {
+            result.success(false)
+            return
+        }
+        try {
+            val intent = Intent(context, ModelDownloadService::class.java).apply {
+                putExtra("modelId", modelId)
+                putExtra("modelName", call.argument<String>("modelName") ?: modelId)
+                putExtra("files", files)
+                putExtra("baseUrl", baseUrl)
+                putExtra("destDir", destDir)
+            }
+            // Foreground service must be started from the foreground on Android 12+.
+            // Use the activity context (not applicationContext) for that guarantee.
+            activity.startForegroundService(intent)
+            result.success(true)
+        } catch (e: Exception) {
+            result.success(false)
+        }
+    }
+
+    private fun jsonToMap(json: org.json.JSONObject): Map<String, Any?> {
+        val map = HashMap<String, Any?>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val value = json.get(key)
+            map[key] = if (value is org.json.JSONObject) jsonToMap(value) else value
+        }
+        return map
     }
 }

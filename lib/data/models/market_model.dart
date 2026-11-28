@@ -134,6 +134,33 @@ class MarketCatalog {
     MarketFile(path: 'opencl/vae_decoder.mnn.weight', size: 49639112),
   ];
 
+  /// taobao-mnn / aibroapp publish the same SD 1.5 weights in a flat layout
+  /// (no `general/` subdirectory). The native resolver accepts either shape.
+  static const List<MarketFile> _flatGeneralFiles = <MarketFile>[
+    MarketFile(path: 'alphas.txt', size: 6999),
+    MarketFile(path: 'merges.txt', size: 524619),
+    MarketFile(path: 'vocab.json', size: 1059962),
+    MarketFile(path: 'text_encoder.mnn', size: 249944),
+    MarketFile(path: 'text_encoder.mnn.weight', size: 238120368),
+    MarketFile(path: 'unet.mnn', size: 1353144),
+    MarketFile(path: 'unet.mnn.weight', size: 863650252),
+    MarketFile(path: 'vae_decoder.mnn', size: 183960),
+    MarketFile(path: 'vae_decoder.mnn.weight', size: 49639636),
+  ];
+
+  /// GPU-optimised flat package: same weights, smaller unet/vae graph files.
+  static const List<MarketFile> _flatGpuFiles = <MarketFile>[
+    MarketFile(path: 'alphas.txt', size: 6999),
+    MarketFile(path: 'merges.txt', size: 524619),
+    MarketFile(path: 'vocab.json', size: 1059962),
+    MarketFile(path: 'text_encoder.mnn', size: 249944),
+    MarketFile(path: 'text_encoder.mnn.weight', size: 238120368),
+    MarketFile(path: 'unet.mnn', size: 1014504),
+    MarketFile(path: 'unet.mnn.weight', size: 863650252),
+    MarketFile(path: 'vae_decoder.mnn', size: 163528),
+    MarketFile(path: 'vae_decoder.mnn.weight', size: 49639636),
+  ];
+
   /// One-file package (a zip the native layer unpacks on first load).
   static MarketModel _pkg({
     required String id,
@@ -181,6 +208,58 @@ class MarketCatalog {
           repoId: _mnnRepo,
           pathPrefix: 'opencl/',
           files: _openClFiles,
+          source: MarketSource.modelScope,
+          backend: InferenceBackend.mnnGpu,
+          license: 'Apache-2.0',
+          tags: <String>[],
+          family: 'MNN',
+        ),
+        const MarketModel(
+          id: 'sd15-general-taobao-mnn',
+          name: 'SD 1.5 · CPU 通用版',
+          description: 'MNN 官方通用权重（HF 镜像）',
+          repoId: 'taobao-mnn/stable-diffusion-v1-5-mnn-general',
+          pathPrefix: '',
+          files: _flatGeneralFiles,
+          source: MarketSource.hfMirror,
+          backend: InferenceBackend.mnnCpu,
+          license: 'Apache-2.0',
+          tags: <String>[],
+          family: 'MNN',
+        ),
+        const MarketModel(
+          id: 'sd15-gpu-taobao-mnn',
+          name: 'SD 1.5 · GPU 优化版',
+          description: 'MNN 官方 GPU 优化权重（HF 镜像）',
+          repoId: 'taobao-mnn/stable-diffusion-v1-5-mnn-gpu',
+          pathPrefix: '',
+          files: _flatGpuFiles,
+          source: MarketSource.hfMirror,
+          backend: InferenceBackend.mnnGpu,
+          license: 'Apache-2.0',
+          tags: <String>[],
+          family: 'MNN',
+        ),
+        const MarketModel(
+          id: 'sd15-general-aibro-mnn',
+          name: 'SD 1.5 · CPU 镜像',
+          description: 'MNN 通用权重（魔搭镜像）',
+          repoId: 'aibroapp/stable-diffusion-v1-5-mnn-general',
+          pathPrefix: '',
+          files: _flatGeneralFiles,
+          source: MarketSource.modelScope,
+          backend: InferenceBackend.mnnCpu,
+          license: 'Apache-2.0',
+          tags: <String>[],
+          family: 'MNN',
+        ),
+        const MarketModel(
+          id: 'sd15-opencl-mnn-standalone',
+          name: 'SD 1.5 · OpenCL 独立包',
+          description: 'MNN 官方 OpenCL 独立仓库',
+          repoId: 'MNN/stable-diffusion-v1-5-mnn-opencl',
+          pathPrefix: '',
+          files: _flatGpuFiles,
           source: MarketSource.modelScope,
           backend: InferenceBackend.mnnGpu,
           license: 'Apache-2.0',
@@ -369,52 +448,57 @@ class MarketCatalog {
           size: 1006709026,
           description: 'SD 1.5 微调 · 二次元 · NPU',
         ),
-        // The same styles as complete MNN packages, for devices without a
-        // supported NPU (CPU / OpenCL).
+        // The same styles as complete NPU packages, in MNN format for devices
+        // without a supported Hexagon NPU (CPU / OpenCL).
         _pkg(
           id: 'sd15-cpu-absolutereality',
           name: 'Absolute Reality',
-          family: 'SD 1.5 · CPU',
+          family: 'MNN · 风格',
           repoId: 'xororz/sd-mnn',
           file: 'AbsoluteReality.zip',
           size: 1190041452,
           description: 'SD 1.5 微调 · 写实 · MNN',
+          backend: InferenceBackend.mnnCpu,
         ),
         _pkg(
           id: 'sd15-cpu-anythingv5',
           name: 'Anything V5',
-          family: 'SD 1.5 · CPU',
+          family: 'MNN · 风格',
           repoId: 'xororz/sd-mnn',
           file: 'AnythingV5.zip',
           size: 1191044427,
           description: 'SD 1.5 微调 · 二次元 · MNN',
+          backend: InferenceBackend.mnnCpu,
         ),
         _pkg(
           id: 'sd15-cpu-chilloutmix',
           name: 'ChilloutMix',
-          family: 'SD 1.5 · CPU',
+          family: 'MNN · 风格',
           repoId: 'xororz/sd-mnn',
           file: 'ChilloutMix.zip',
           size: 1203917293,
           description: 'SD 1.5 微调 · 写实 · MNN',
+          backend: InferenceBackend.mnnCpu,
         ),
         _pkg(
           id: 'sd15-cpu-cuteyukimix',
           name: 'CuteYukiMix',
-          family: 'SD 1.5 · CPU',
+          family: 'MNN · 风格',
           repoId: 'xororz/sd-mnn',
           file: 'CuteYukiMix.zip',
           size: 1188112898,
           description: 'SD 1.5 微调 · 二次元 · MNN',
+          backend: InferenceBackend.mnnCpu,
         ),
         _pkg(
           id: 'sd15-cpu-qteamix',
           name: 'QteaMix',
-          family: 'SD 1.5 · CPU',
+          family: 'MNN · 风格',
           repoId: 'xororz/sd-mnn',
           file: 'QteaMix.zip',
           size: 1191096924,
           description: 'SD 1.5 微调 · 二次元 · MNN',
+          backend: InferenceBackend.mnnCpu,
         ),
         // SDXL on 8 Gen 3 and newer: the full set Local Dream publishes.
         _pkg(

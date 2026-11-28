@@ -16,16 +16,16 @@ iOS:      ~/Documents/randomdream/
 | `.dlc` | Qualcomm QNN | `qnn_npu` |
 | `.mlmodelc` | Core ML | `metal_gpu`（预留） |
 
-## 内置市场（82 个包）
+## 内置市场（86 个包）
 
 市场数据在 `lib/data/models/market_model.dart`，每个条目都指向真实仓库，体积取自仓库 API 的
 字节数，不做估算。
 
 | 分组 | 数量 | 来源仓库 | 后端 | 体积 | 适用设备 |
 | --- | --- | --- | --- | --- | --- |
-| `MNN` | 2 | `MNN/stable-diffusion-v1-5-mnn`（魔搭） | `mnn_cpu` / `mnn_gpu` | 1.10 GB | 全部 ARM64 |
-| `SD 1.5 · NPU` | 20 | `xororz/sd-qnn`（HF-Mirror） | `qnn_npu` | 0.92–1.09 GB | Hexagon V68+（骁龙 855 起） |
-| `SD 1.5 · CPU` | 5 | `xororz/sd-mnn`（HF-Mirror） | `mnn_cpu` | 1.11–1.12 GB | 全部 ARM64 |
+| `MNN` | 6 | `MNN/*`、`taobao-mnn/*`、`aibroapp/*`（魔搭 / HF-Mirror） | `mnn_cpu` / `mnn_gpu` | 1.10 GB | 全部 ARM64 |
+| `MNN · 风格` | 5 | `xororz/sd-mnn`（HF-Mirror） | `mnn_cpu` | 1.11–1.12 GB | 全部 ARM64 |
+| `SD 1.5 · NPU` | 20 | `xororz/sd-qnn`（HF-Mirror） | `qnn_npu` | 0.92–1.09 GB | Hexagon V68+（骁龙 888 起） |
 | `SDXL · NPU` | 46 | `xororz/sdxl-qnn`（HF-Mirror） | `qnn_npu` | 3.21–3.50 GB | 骁龙 8 Gen 3+ |
 | `Anima · NPU` | 9 | `xororz/anima-qnn`（HF-Mirror） | `qnn_npu` | 3.99–4.52 GB | 骁龙 8 Gen 3+ |
 

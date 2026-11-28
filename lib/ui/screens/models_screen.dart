@@ -10,7 +10,7 @@ import '../components/setting_item.dart';
 import '../components/settings_section.dart';
 import '../theme/app_theme.dart';
 
-/// Model tab: 48 packages, grouped by family, filtered by a search field.
+/// Model tab: 86 packages, grouped by family, filtered by a search field.
 /// Each card is a name, one meta line and one action — the repository blurb and
 /// the tag list said nothing the name did not already say.
 class ModelsScreen extends StatefulWidget {

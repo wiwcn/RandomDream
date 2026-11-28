@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -61,6 +63,8 @@ class AppController extends ChangeNotifier {
   String? downloadingModelId;
   bool marketLoading = false;
   String? marketError;
+  Timer? _downloadPollTimer;
+  String? _nativeDownloadId;
 
   String get modelsDirectory => outputDirectory.isEmpty
       ? 'models'
@@ -269,6 +273,29 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     await debugLog.checkpoint('download', 'begin ${model.id} '
         'source=${model.source.name} files=${model.files.length}');
+
+    // On Android, hand the download to a foreground service so it keeps
+    // running after the user leaves the app. Other platforms use the
+    // in-process Dart downloader.
+    if (platform.isNativeAvailable && defaultTargetPlatform == TargetPlatform.android) {
+      final files = model.files
+          .map((f) => <String, dynamic>{'path': f.path, 'size': f.size})
+          .toList();
+      final started = await platform.startModelDownload(
+        modelId: model.id,
+        modelName: model.name,
+        files: jsonEncode(files),
+        baseUrl: model.source.resolveBaseUrl(model.repoId),
+        destDir: modelsDirectory,
+      );
+      if (started) {
+        _nativeDownloadId = model.id;
+        _startDownloadPolling(model);
+        return;
+      }
+      debugLog.warn('download', 'foreground service unavailable, using in-process downloader');
+    }
+
     try {
       await downloadService.download(
         model,
@@ -291,7 +318,56 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  void _startDownloadPolling(MarketModel model) {
+    _downloadPollTimer?.cancel();
+    _downloadPollTimer = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+      final status = await platform.queryModelDownload();
+      if (status == null || status['modelId'] != model.id) return;
+      final state = status['state'] as String?;
+      if (state == 'running') {
+        downloadProgress = DownloadProgress(
+          modelId: model.id,
+          fileName: (status['fileName'] as String?) ?? '',
+          fileIndex: (status['fileIndex'] as num?)?.toInt() ?? 0,
+          fileCount: (status['fileCount'] as num?)?.toInt() ?? 0,
+          downloadedBytes: (status['downloadedBytes'] as num?)?.toInt() ?? 0,
+          totalBytes: (status['totalBytes'] as num?)?.toInt() ?? 0,
+        );
+        notifyListeners();
+      } else if (state == 'done' || state == 'error' || state == 'cancelled') {
+        _downloadPollTimer?.cancel();
+        _downloadPollTimer = null;
+        _nativeDownloadId = null;
+        if (state == 'done') {
+          debugLog.info('download', 'done ${model.id} (foreground)');
+          statusMessage = '已下载';
+        } else if (state == 'error') {
+          marketError = status['error']?.toString() ?? '下载失败';
+          debugLog.error('download', 'failed ${model.id}: $marketError');
+          statusMessage = '下载失败';
+        } else {
+          statusMessage = '下载已取消';
+        }
+        downloadingModelId = null;
+        downloadProgress = null;
+        refreshMarket();
+        notifyListeners();
+      }
+    });
+  }
+
   void cancelDownload() {
+    if (_nativeDownloadId != null) {
+      platform.cancelModelDownload(modelId: _nativeDownloadId);
+      _downloadPollTimer?.cancel();
+      _downloadPollTimer = null;
+      _nativeDownloadId = null;
+      downloadingModelId = null;
+      downloadProgress = null;
+      statusMessage = '下载已取消';
+      notifyListeners();
+      return;
+    }
     downloadService.cancel();
     statusMessage = '下载已取消';
     notifyListeners();
@@ -332,6 +408,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     scheduler.stop();
+    _downloadPollTimer?.cancel();
     downloadService.cancel();
     super.dispose();
   }
