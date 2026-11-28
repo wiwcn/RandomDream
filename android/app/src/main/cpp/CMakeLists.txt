@@ -41,6 +41,14 @@ set_target_properties(mnn_express PROPERTIES IMPORTED_LOCATION ${MNN_PREBUILT_DI
 add_library(mnn_opencv SHARED IMPORTED)
 set_target_properties(mnn_opencv PROPERTIES IMPORTED_LOCATION ${MNN_PREBUILT_DIR}/libMNNOpenCV.so)
 
+# NOTE: libc++_shared.so is NOT linked here. The MNN 2.9.0 libs were built with
+# clang 14 (NDK r25) and require the TLS symbol __emutls_get_address, which the
+# NDK-r21 libc++ that CMake/AGP would otherwise package does NOT export. That
+# mismatch caused dlopen("libMNN_Express.so") to fail on real devices. MNN's
+# matching libc++_shared.so is shipped via src/main/jniLibs/<abi>/ and forced
+# into the APK with packagingOptions.pickFirsts (see build.gradle). Do NOT add
+# an IMPORTED libc++ target here — AGP silently prefers its own NDK copy.
+
 target_compile_definitions(randomdream_inference PRIVATE RANDOMDREAM_ENABLE_MNN)
 
 target_link_libraries(randomdream_inference

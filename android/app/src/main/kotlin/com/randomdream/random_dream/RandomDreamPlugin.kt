@@ -139,6 +139,16 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
                     "estimatedMemoryMb" to 0,
                 ),
             )
+            // Always leave the demo selectable when native inference is broken,
+            // otherwise the settings screen has zero clickable backends and the
+            // user is stuck. Real inference is preferred the moment native loads.
+            list.add(
+                mapOf(
+                    "backend" to "demo_renderer",
+                    "available" to true,
+                    "reason" to "端侧推理不可用，暂用演示渲染（见上方原因）",
+                ),
+            )
         }
         if (InferenceBridge.isQnnAvailable()) {
             list.add(

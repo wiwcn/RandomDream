@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.3 (2026-11-28)
+
+### Fixed — 真机 native 库 dlopen 失败（真正根因）
+- 0.1.2 的诊断日志（真机 LG G8 / 骁龙 855）显示 `native load FAILED:
+  MNN_Express(UnsatisfiedLinkError): dlopen failed ...`。定位到 **C++ 运行库 ABI 冲突**：
+  MNN 2.9.0 预编译 so 用 clang 14 / NDK r25 编译，依赖 TLS 符号 `__emutls_get_address`；
+  而 APK 打包的是 Flutter/NDK r21（clang 9）的旧版 `libc++_shared.so`，不导出该符号，
+  导致 `libMNN_Express.so` 加载失败 → 所有 native 后端不可用 → 没有任何可点击的推理后端。
+- 修复：把 MNN 官方包自带的配套 `libc++_shared.so`（含 `__emutls_get_address`，双 ABI）
+  纳入打包，作为 IMPORTED 目标由 CMake 链接；`ANDROID_STL` 改为 `none`，避免 AGP 再打
+  入旧版造成重复/覆盖。已核验该新版 libc++ 导出 Flutter 所需的全部 C++ 符号，替换安全。
+- `deviceCapabilities()` 在 native 失败时额外上报可用的 `demo_renderer`，避免设置页出现
+  「零个可点后端」的死锁；native 一旦恢复即优先真实推理。
+- 补上 `android.permission.SET_WALLPAPER`：真机日志显示 `WallpaperManager.setBitmap`
+  被拒（`Access denied ... must have permission SET_WALLPAPER`），此前 Manifest 漏了该权限。
+- 清理 native 构建缓存中的旧 so 残留。
+
 ## 0.1.2 (2026-11-28)
 
 ### Fixed — 真机始终走演示模式

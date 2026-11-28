@@ -45,6 +45,14 @@ android {
         main.java.srcDirs += 'src/main/kotlin'
     }
 
+    // MNN's prebuilt libs need the NDK-r25 libc++_shared.so (exports
+    // __emutls_get_address). AGP also brings the old NDK-r21 copy via CMake's
+    // ANDROID_STL=c++_shared. Force the jniLibs copy (MNN's) to win so that
+    // libMNN_Express.so can actually be dlopen'd on real devices.
+    packagingOptions {
+        pickFirsts += ['**/libc++_shared.so']
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId "com.randomdream.random_dream"
@@ -64,6 +72,10 @@ android {
             externalNativeBuild {
                 cmake {
                     abiFilters 'arm64-v8a', 'armeabi-v7a'
+                    // C++ headers are required to compile the bridge/MNN adapter.
+                    // The runtime libc++_shared.so is overridden by the MNN-bundled
+                    // copy placed in src/main/jniLibs/<abi>/ (see CMakeLists.txt),
+                    // which exports __emutls_get_address needed by libMNN_Express.
                     arguments '-DANDROID_STL=c++_shared'
                     cppFlags '-frtti -fexceptions'
                 }
