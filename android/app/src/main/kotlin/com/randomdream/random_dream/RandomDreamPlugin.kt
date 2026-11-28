@@ -75,6 +75,7 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
                 requestBatteryOptimizationExemption()
                 result.success(null)
             }
+            "shareFile" -> shareFile(call, result)
             else -> result.notImplemented()
         }
     }
@@ -260,6 +261,36 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)
             }
+        }
+    }
+
+    /** Shares a private file via FileProvider so debug logs can be exported. */
+    private fun shareFile(call: MethodCall, result: MethodChannel.Result) {
+        val path = call.argument<String>("path")
+        val mime = call.argument<String>("mimeType") ?: "text/plain"
+        if (path == null) {
+            result.success(false)
+            return
+        }
+        try {
+            val file = File(path)
+            if (!file.exists()) {
+                result.success(false)
+                return
+            }
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", file
+            )
+            val intent = Intent(Intent.ACTION_SEND)
+                .setType(mime)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val chooser = Intent.createChooser(intent, "分享日志")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chooser)
+            result.success(true)
+        } catch (e: Exception) {
+            result.success(false)
         }
     }
 }

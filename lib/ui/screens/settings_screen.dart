@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/models/app_settings.dart';
 import '../../state/app_controller.dart';
 import '../components/page_header.dart';
+import '../debug/debug_view.dart';
 import '../components/setting_item.dart';
 import '../components/settings_section.dart';
 import '../theme/app_theme.dart';
@@ -195,10 +196,21 @@ class SettingsScreen extends StatelessWidget {
             title: '关于',
             children: <Widget>[
               SettingItem(
+                leading: const Icon(Icons.bug_report_outlined),
+                title: '调试日志',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DebugView(),
+                  ),
+                ),
+              ),
+              const SectionDivider(),
+              SettingItem(
                 leading: const Icon(Icons.info_outline),
                 title: '版本',
                 trailing: Text(
-                  '1.3.0',
+                  '1.7.0',
                   style: Theme.of(context).textTheme.labelLarge!.copyWith(
                         color: palette.onSurfaceVariant,
                       ),

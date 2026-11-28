@@ -1,7 +1,14 @@
 #include <random>
 #include <fstream>
 #include <chrono>
+#include <android/log.h>
 #include "pipeline.hpp"
+
+// 统一日志：同时写入 logcat（tag=RandomDream）与 stdout，方便真机排查。
+#define RD_LOG(...) do { \
+    __android_log_print(ANDROID_LOG_INFO, "RandomDream", __VA_ARGS__); \
+    printf(__VA_ARGS__); printf("\n"); fflush(stdout); \
+} while (0)
 #include "clip_tokenizer.hpp"
 #define MNN_OPEN_TIME_TRACE
 #include <MNN/AutoTime.hpp>
@@ -108,24 +115,27 @@ bool Pipeline::load_modules(std::string modelPath) {
         std::string model_path = modelPath + "/text_encoder.mnn";
         mModules[0].reset(Module::load(
             {"input_ids"}, {"last_hidden_state", "pooler_output"}, model_path.c_str(), runtime_manager_, &module_config));
-
+        RD_LOG("module text_encoder loaded=%d", mModules[0] != nullptr);
     }
     // load unet model
     {
         std::string model_path = modelPath + "/unet.mnn";
         mModules[1].reset(Module::load(
             {"sample", "timestep", "encoder_hidden_states"}, {"out_sample"}, model_path.c_str(), runtime_manager_, &module_config));
+        RD_LOG("module unet loaded=%d", mModules[1] != nullptr);
     }
     // load vae_decoder model
     {
         std::string model_path = modelPath + "/vae_decoder.mnn";
         mModules[2].reset(Module::load(
             {"latent_sample"}, {"sample"}, model_path.c_str(), runtime_manager_, &module_config));
+        RD_LOG("module vae_decoder loaded=%d", mModules[2] != nullptr);
     }
 
     auto exe = ExecutorScope::Current();
     exe->lazyEval = false;
     exe->setGlobalExecutorConfig(config.type, backendConfig, config.numThread);
+    RD_LOG("modules ready, backend=%d threads=%d", config.type, config.numThread);
 
     return true;
 }
@@ -196,7 +206,7 @@ VARP Pipeline::unet(VARP text_embeddings, int height, int width,
     const int latentH = height / 8;
     const int latentW = width / 8;
     const size_t latentElems = (size_t)4 * latentH * latentW;
-    printf("RD: output %dx%d -> latent 4x%dx%d (%zu floats)\n",
+    RD_LOG("output %dx%d -> latent 4x%dx%d (%zu floats)",
            width, height, latentH, latentW, latentElems);
     std::vector<float> initVal(latentElems);
 
@@ -317,26 +327,33 @@ bool Pipeline::run(const std::string& sentence, const std::string& img_name,
     if (height > 1536) height = 1536;
     width -= width % 8;
     height -= height % 8;
+    RD_LOG("run begin: %dx%d model=%s", width, height, mModelPath.c_str());
 
     ClipTokenizer tok(mModelPath + "/vocab.json", mModelPath + "/merges.txt");
     if (!tok.valid()) {
-        printf("Failed to load CLIP tokenizer from %s\n", mModelPath.c_str());
+        RD_LOG("FAILED to load CLIP tokenizer from %s", mModelPath.c_str());
         return false;
     }
     if (!load_modules(mModelPath)) {
-        printf("Failed to load MNN modules from %s\n", mModelPath.c_str());
+        RD_LOG("FAILED to load MNN modules from %s", mModelPath.c_str());
         return false;
     }
 
     AUTOTIME;
     auto ids = tok.encode(sentence, 512);
+    RD_LOG("stage text_encoder begin (tokens=%zu)", ids.size());
     auto text_embeddings = text_encoder(ids);
+    RD_LOG("stage unet begin (steps=%zu)", mTimeSteps.size());
 
     auto latent = unet(text_embeddings, height, width, seed, onProgress);
+    RD_LOG("stage vae_decoder begin");
     auto image = vae_decoder(latent);
+    RD_LOG("stage decode done");
     bool res = imwrite(img_name, image);
     if (res) {
-        printf("SUCCESS! write to %s\n", img_name.c_str());
+        RD_LOG("SUCCESS wrote image to %s", img_name.c_str());
+    } else {
+        RD_LOG("FAILED to write image to %s", img_name.c_str());
     }
     // runtime_manager_->updateCache();
     return res;

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.7.0 (2026-11-28)
+
+### Added
+- **应用内调试日志系统**，方便真机无 logcat 场景下排查原生推理崩溃。
+  - `DebugLog` 单例：600 条内存环形缓冲 + 落盘到应用私有目录 `debug.log`，异步串行写入、
+    2 MB 自动轮转，写日志失败绝不影响主流程。
+  - `checkpoint()` 在关键操作前强制同步落盘：`await` 后才进入原生调用。即使随后
+    SIGSEGV / OOM 闪退，磁盘上也会留下"崩溃前最后一步"。
+  - 全局错误捕获：`FlutterError.onError` 与 `runZonedGuarded` 统一落库（Flutter 3.0 无
+    `PlatformDispatcher.onError`，故采用 Zone 方案）。
+  - 设置页新增「调试日志」入口：刷新、复制全部、系统分享导出（合并磁盘内容 + 内存缓冲）、
+    清空、显示日志路径与大小。
+  - native 层 `RD_LOG` 宏经 `__android_log_print` 输出，记录模型发现、后端、latent 形状、
+    各推理阶段与成功/失败，logcat 中按 tag `RandomDream` 过滤。
+- 通过 `FileProvider` 分享 `debug.log`，附 `file_paths.xml` 与 `proguard-rules.pro`
+  （保留 JNI 类/方法，避免 R8 混淆反射回调）。
+
+### Notes
+- 参考 pocket-chat 踩坑记录收敛 JNI 风险：固定 JNI 函数名（非反射注册）本身较稳，
+  仍补 keep 规则；native 阶段打点对应到 `RD_LOG`。
+
 ## 1.6.0 (2026-11-28)
 
 ### Added
@@ -9,7 +30,7 @@
 - 生成页新增尺寸选择（紧凑 Chip）：576×1024（9:16 竖屏，默认）、512×512（方形）、
   448×800（轻量竖屏）。选择存入 `AppSettings.imageWidth/imageHeight`，随设置持久化。
 - 演示渲染器同步支持非正方形输出（ celestial body / 天气 / 颗粒按宽高比例绘制）。
-- logcat 输出 `RD: output WxH -> latent ...`，便于真机核对实际 latent 尺寸。
+- logcat（tag `RandomDream`）输出 `output WxH -> latent ...`，便于真机核对实际 latent 尺寸。
 
 ### Changed
 - MNN 运行时入库路径由 `jniLibs/<abi>` 改为 `cpp/mnn/libs/<abi>`（文档同步）。

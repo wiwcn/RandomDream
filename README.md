@@ -4,7 +4,7 @@
 
 RandomDream 是一款完全在设备端推理的壁纸应用。它把你的提示词与当下的**天气、时间、季节**组合成上下文提示词，在手机本地生成图像，并自动替换主屏幕 / 锁屏壁纸。没有云端请求，没有账号，生成结果不离开设备。
 
-> 状态：**v1.4.0 — MNN 端侧扩散渲染器已接入 + 82 个模型包的下载市场 + 极简 Material You 界面**。
+> 状态：**v1.7.0 — 9:16 竖屏壁纸 + 应用内调试日志 + MNN 端侧扩散渲染器 + 82 个模型包 + 极简 Material You 界面**。
 > 安装 `SD 1.5 · MNN` 模型包后，壁纸由设备端的 Stable Diffusion 1.5 模型真实生成；未安装时回退到演示渲染器。
 
 ## 界面截图
@@ -38,6 +38,7 @@ Material Theme Builder 配色、同一套 12 / 20 / 28 dp 圆角、同一套 Mat
 - [原生推理构建](#原生推理构建)
 - [模型包](#模型包)
 - [架构](#架构)
+- [调试日志](#调试日志)
 - [隐私设计](#隐私设计)
 - [路线图](#路线图)
 - [许可证与致谢](#许可证与致谢)
@@ -117,12 +118,11 @@ flutter build apk --release --target-platform android-arm,android-arm64
 
 ## 原生推理构建
 
-默认构建不依赖 NDK / QNN SDK。要启用 C++ 推理桥接层：
+默认构建**已包含** C++ / MNN 推理桥接层与 2.9.0 运行时（CPU + GPU 两种 ABI）。
+如需构建不含 native 库的纯演示版（体积最小、无需 NDK）：
 
 ```bash
-flutter build apk --release \
-  -PenableNativeInference=true \
-  --dart-define=RANDOMDREAM_NATIVE=true
+flutter build apk --release -PdisableNativeInference
 ```
 
 安装 NDK 与 CMake 后，CMake 选项：
@@ -163,6 +163,14 @@ flowchart LR
 
 详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/INFERENCE.md](docs/INFERENCE.md) 与
 [docs/UI.md](docs/UI.md)（界面逐值对照）。
+
+## 调试日志
+
+真机脱离 logcat 也能排查：设置 → 关于 → **调试日志**。日志写入应用私有目录 `debug.log`，
+内存保留最近 600 条，落盘文件超过 2 MB 自动轮转。启动、配置、下载、推理与错误路径均已埋点；
+在关键操作（进入原生推理、下载、替换壁纸）前会 `checkpoint()` 同步落盘，即使随后 native 崩溃，
+重新打开应用也能看到「崩溃前最后一步」。页面支持刷新、复制全部、系统分享导出（FileProvider）
+与清空。native 层日志可用 `adb logcat -s RandomDream` 实时查看。
 
 ## 隐私设计
 

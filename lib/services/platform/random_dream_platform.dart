@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/constants.dart';
 import '../../data/models/inference_backend.dart';
+import '../debug_log.dart';
 
 /// Facade over the native platform channel.
 ///
@@ -27,13 +28,23 @@ class RandomDreamPlatform {
   Future<T?> _invoke<T>(String method, [Object? arguments]) async {
     if (!isNativeAvailable) return null;
     try {
-      return await _channel.invokeMethod<T>(method, arguments);
+      final result = await _channel.invokeMethod<T>(method, arguments);
+      debugLog.debug('platform', '$method ok -> ${_brief(result)}');
+      return result;
     } on MissingPluginException {
+      debugLog.warn('platform', '$method missing plugin');
       return null;
     } on PlatformException catch (e) {
-      debugPrint('RandomDream platform $method failed: ${e.code} ${e.message}');
+      debugLog.error('platform', '$method failed: ${e.code} ${e.message}');
       return null;
     }
+  }
+
+  /// 日志里只保留值的简述，避免把完整提示词/路径刷屏。
+  String _brief(Object? value) {
+    if (value == null) return 'null';
+    final s = value.toString();
+    return s.length > 120 ? '${s.substring(0, 120)}…' : s;
   }
 
   /// Capabilities reported by the native inference bridge. When running in
@@ -133,4 +144,14 @@ class RandomDreamPlatform {
 
   Future<void> requestIgnoreBatteryOptimizations() =>
       _invoke<void>('requestIgnoreBatteryOptimizations');
+
+  /// Shares a private file (e.g. debug.log) through the system share sheet via
+  /// a FileProvider. Returns false when unsupported (web/desktop).
+  Future<bool> shareFile(String path, {String mimeType = 'text/plain'}) async {
+    final result = await _invoke<bool>('shareFile', <String, dynamic>{
+      'path': path,
+      'mimeType': mimeType,
+    });
+    return result ?? false;
+  }
 }

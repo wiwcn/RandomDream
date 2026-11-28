@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
-
 import '../../data/models/app_settings.dart';
 import '../../data/models/generation_record.dart';
+import '../debug_log.dart';
 import '../platform/random_dream_platform.dart';
 
 class WallpaperTarget {
@@ -28,19 +27,21 @@ class WallpaperService {
   /// the app gallery instead.
   Future<bool> apply(GenerationRecord record, AppSettings settings) async {
     if (!_platform.isNativeAvailable) {
-      debugPrint('Demo mode: wallpaper ${record.filePath} would be applied.');
+      debugLog.info('wallpaper', 'demo mode, skipped: ${record.filePath}');
       return true;
     }
+    await debugLog.checkpoint('wallpaper', 'apply ${record.filePath}');
     try {
       await _platform.setWallpaper(
         record.filePath,
         WallpaperTarget.fromSettings(settings),
       );
       lastError = null;
+      debugLog.info('wallpaper', 'applied ${record.filePath}');
       return true;
     } catch (e) {
       lastError = e.toString();
-      debugPrint('Wallpaper apply failed: $e');
+      debugLog.error('wallpaper', 'apply failed: $e');
       return false;
     }
   }

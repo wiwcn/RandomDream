@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../data/models/generation_request.dart';
 import '../../data/models/inference_backend.dart';
+import '../debug_log.dart';
 import '../platform/random_dream_platform.dart';
 import 'inference_engine.dart';
 
@@ -62,7 +63,12 @@ class MnnInferenceEngine implements InferenceEngine {
       final payload = request.toJson()
         ..['outputDirectory'] = outputDirectory
         ..['backend'] = backend.id;
+      // 进入 native 推理前最后一道 checkpoint：崩溃也能定位到"已发起推理"。
+      await debugLog.checkpoint('native',
+          'startInference backend=${backend.id} promptLen=${request.composedPrompt.length} '
+          'size=${request.width}x${request.height} seed=${request.seed}');
       final path = await _platform.startInference(payload);
+      debugLog.info('native', 'startInference returned length=${path?.length ?? 0}');
       if (path == null || path.isEmpty) {
         throw StateError(
           '端侧推理未返回结果。请确认已导入模型包，或前往设置页改用演示渲染器。',

@@ -13,6 +13,7 @@ import '../data/repositories/history_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../services/context/context_enricher.dart';
 import '../services/context/weather_provider.dart';
+import '../services/debug_log.dart';
 import '../services/inference/inference_engine.dart';
 import '../services/inference/inference_scheduler.dart';
 import '../services/model_market/market_catalog_service.dart';
@@ -106,6 +107,12 @@ class AppController extends ChangeNotifier {
     deviceInfo = await platform.getDeviceInfo();
     final dir = await platform.getStorageDirectory();
     outputDirectory = dir ?? '${Directory.systemTemp.path}/randomdream';
+    debugLog.info('init', 'device=${deviceInfo['model']} soc=${deviceInfo['soc']} '
+        'android=${deviceInfo['androidVersion']} out=$outputDirectory');
+    debugLog.info('init', 'backends=${capabilities.map((c) => '${c.backend.id}:${c.available}').join(',')} '
+        'size=${settings.imageWidth}x${settings.imageHeight} '
+        'backend=${settings.preferredBackend.id}');
+    debugLog.info('init', 'settings loaded, records=${records.length}, demo=$isDemo');
     await scheduler.applyPolicy(settings);
     refreshMarket();
     isInitialized = true;
@@ -162,6 +169,14 @@ class AppController extends ChangeNotifier {
         seed: uniquenessGuard.makeUniqueSeed(request, candidateSeed),
       );
 
+      // 进入原生推理前同步落盘：若随后 native 崩溃，磁盘上仍有这一步。
+      await debugLog.checkpoint(
+        'generate',
+        'begin seed=${request.seed} ${request.width}x${request.height} '
+        'steps=${request.steps} backend=${request.preferredBackend.id} '
+        'promptLen=${request.composedPrompt.length}',
+      );
+
       final engine = InferenceEngineFactory(capabilities)
           .resolve(settings.preferredBackend);
       final outcome = await engine.generate(
@@ -184,6 +199,9 @@ class AppController extends ChangeNotifier {
         backend: outcome.backend,
         context: context,
       );
+      debugLog.info('generate', 'done seed=${request.seed} '
+          'duration=${outcome.durationMs}ms backend=${outcome.backend.id} '
+          'path=${outcome.filePath}');
       await historyRepository.add(record);
       records = historyRepository.records;
       uniquenessGuard.accept(request);
@@ -202,10 +220,10 @@ class AppController extends ChangeNotifier {
       }
       notifyListeners();
       return record;
-    } catch (e) {
+    } catch (e, stack) {
       lastError = e.toString();
       statusMessage = '生成失败';
-      debugPrint('Generation failed: $e');
+      debugLog.error('generate', 'failed: $e\n$stack');
       notifyListeners();
       return null;
     } finally {
@@ -249,6 +267,8 @@ class AppController extends ChangeNotifier {
     marketError = null;
     statusMessage = '下载中';
     notifyListeners();
+    await debugLog.checkpoint('download', 'begin ${model.id} '
+        'source=${model.source.name} files=${model.files.length}');
     try {
       await downloadService.download(
         model,
@@ -258,9 +278,11 @@ class AppController extends ChangeNotifier {
           notifyListeners();
         },
       );
+      debugLog.info('download', 'done ${model.id}');
       statusMessage = '已下载';
     } catch (e) {
       marketError = e.toString();
+      debugLog.error('download', 'failed ${model.id}: $e');
       statusMessage = '下载失败';
     } finally {
       downloadingModelId = null;

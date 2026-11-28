@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../debug_log.dart';
 import '../platform/random_dream_platform.dart';
 
 class WeatherSnapshot {
@@ -109,7 +110,7 @@ class OpenMeteoWeatherProvider implements WeatherProvider {
         client.close();
       }
     } catch (e) {
-      debugPrint('Weather fetch failed, continuing without weather: $e');
+      debugLog.warn('weather', 'fetch failed, continuing without weather: $e');
       return null;
     }
   }

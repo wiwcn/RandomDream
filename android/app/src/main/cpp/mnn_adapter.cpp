@@ -1,5 +1,7 @@
 #include "mnn_adapter.h"
 
+#include <android/log.h>
+
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -15,6 +17,8 @@
 #include <vector>
 
 #include "pipeline.hpp"
+
+#define RD_LOG(...) __android_log_print(ANDROID_LOG_INFO, "RandomDream", __VA_ARGS__)
 
 namespace randomdream {
 
@@ -154,15 +158,20 @@ GenerationOutput generate(const GenerationOptions& options) {
     return output;
 #else
     const std::string modelDir = resolveModelDir(options.modelPath, options.modelsRoot);
+    RD_LOG("generate begin: backend=%s size=%dx%d seed=%d model=%s",
+           options.backend.c_str(), options.width, options.height,
+           options.seed, modelDir.c_str());
     if (modelDir.empty()) {
         output.error =
             "未找到 SD 1.5 MNN 模型。请先在模型页下载 'SD 1.5 · MNN' 模型包。";
+        RD_LOG("generate failed: no model found under %s", options.modelsRoot.c_str());
         return output;
     }
 
     int backend = MNN_FORWARD_CPU;
     if (options.backend == "mnn_gpu") backend = MNN_FORWARD_OPENCL;
     else if (options.backend == "qnn_npu") backend = MNN_FORWARD_CPU;
+    RD_LOG("resolved backend=%d (0=CPU 3=OpenCL)", backend);
 
     std::string outPath = options.outputDirectory;
     if (outPath.empty() || outPath.back() == '/') outPath += "rd.png";
@@ -182,13 +191,18 @@ GenerationOutput generate(const GenerationOptions& options) {
         }
         if (!ok || !fileExists(outPath)) {
             output.error = "MNN diffusion pipeline failed to produce an image";
+            RD_LOG("generate failed: pipeline returned ok=%d file=%d",
+                   ok ? 1 : 0, fileExists(outPath) ? 1 : 0);
             return output;
         }
         output.filePath = outPath;
+        RD_LOG("generate done: %s", outPath.c_str());
     } catch (const std::exception& e) {
         output.error = std::string("Inference error: ") + e.what();
+        RD_LOG("generate exception: %s", e.what());
     } catch (...) {
         output.error = "Unknown inference error";
+        RD_LOG("generate unknown exception");
     }
     return output;
 #endif
