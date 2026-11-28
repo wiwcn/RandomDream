@@ -210,7 +210,7 @@ class SettingsScreen extends StatelessWidget {
                 leading: const Icon(Icons.info_outline),
                 title: '版本',
                 trailing: Text(
-                  '1.7.0',
+                  '0.1.0',
                   style: Theme.of(context).textTheme.labelLarge!.copyWith(
                         color: palette.onSurfaceVariant,
                       ),
