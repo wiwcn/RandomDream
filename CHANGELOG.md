@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0 (2026-11-28)
+
+### Added
+- **模型市场扩到 82 个包**，等于 Local Dream 的全部发布包：SD 1.5 NPU 20 个风格包
+  （Anything V5、ChilloutMix、Absolute Reality、QteaMix…）、SD 1.5 CPU 5 个 zip、
+  SDXL NPU 46 个（含 DMD2 加速版）、Anima Turbo NPU 9 个，加上 MNN 官方 CPU / OpenCL
+  两个逐文件包。条目全部指向真实仓库，体积取仓库 API 的字节数。
+- 模型页按分组展示（`MNN` / `SD 1.5 · NPU` / `SD 1.5 · CPU` / `SDXL · NPU` / `Anima · NPU`），
+  顶部加搜索框，82 条也能一眼找到。
+- 构建：`distributionUrl` 指向腾讯 Gradle 镜像；`android/build.gradle` 与全局
+  `init.gradle` 加入阿里云 Maven 镜像，`flutter build apk` 可在国内网络下完成。
+
+### Changed
+- 模型卡片的许可标签去掉（各模型条款不同，统一写在 `docs/MODEL_PACKAGES.md`），副行只留「体积 · 后端」。
+
 ## 1.3.0 (2026-11-28)
 
 ### Changed

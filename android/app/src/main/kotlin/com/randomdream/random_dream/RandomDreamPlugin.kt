@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.location.LocationManager
@@ -186,9 +187,9 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
                     ?: throw IllegalArgumentException("Cannot decode $path")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     val flags = when (target) {
-                        2 -> WallpaperManager.FLAG_SET_LOCKSCREEN
-                        3 -> WallpaperManager.FLAG_SET_SYSTEM or WallpaperManager.FLAG_SET_LOCKSCREEN
-                        else -> WallpaperManager.FLAG_SET_SYSTEM
+                        2 -> WallpaperManager.FLAG_LOCK
+                        3 -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+                        else -> WallpaperManager.FLAG_SYSTEM
                     }
                     manager.setBitmap(bitmap, null, true, flags)
                 } else {

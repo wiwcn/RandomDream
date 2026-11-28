@@ -21,11 +21,12 @@ class MainActivity : FlutterActivity() {
         ) {
             missing.add(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
+        // `Manifest.permission.POST_NOTIFICATIONS` only exists from API 33; the
+        // constant is inlined so the file still compiles against compileSdk 31.
         if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
+            checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            missing.add(Manifest.permission.POST_NOTIFICATIONS)
+            missing.add(POST_NOTIFICATIONS)
         }
         if (missing.isNotEmpty()) {
             requestPermissions(missing.toTypedArray(), REQUEST_CODE)
@@ -34,5 +35,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val REQUEST_CODE = 42
+        private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
     }
 }

@@ -4,7 +4,7 @@
 
 RandomDream 是一款完全在设备端推理的壁纸应用。它把你的提示词与当下的**天气、时间、季节**组合成上下文提示词，在手机本地生成图像，并自动替换主屏幕 / 锁屏壁纸。没有云端请求，没有账号，生成结果不离开设备。
 
-> 状态：**v1.3.0 — 可运行的架构骨架 + 完整演示渲染器 + 模型下载市场 + 极简 Material You 界面**。
+> 状态：**v1.4.0 — 可运行的架构骨架 + 完整演示渲染器 + 82 个模型包的下载市场 + 极简 Material You 界面**。
 > 端侧扩散模型管道以可插拔适配层形式提供，导入模型并启用原生后端后即可切换到真实推理。
 
 ## 界面截图
@@ -99,6 +99,18 @@ flutter run              # 桌面/移动均可，演示渲染器开箱可用
 ```bash
 flutter build apk --release
 ```
+
+### 构建提速（国内网络）
+
+`android/gradle/wrapper` 与 `android/build.gradle` 已经指向腾讯 Gradle 镜像和阿里云 Maven 镜像，
+但 Flutter 引擎产物仍走 `storage.googleapis.com`，需要额外一个环境变量：
+
+```bash
+export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
+flutter build apk --release --target-platform android-arm,android-arm64
+```
+
+只出 ARM 包约 12 MB；`flutter build apk --release` 会附带 x86_64（模拟器用）。
 
 ## 原生推理构建
 

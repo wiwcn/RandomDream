@@ -42,7 +42,7 @@ class BackgroundGenerationService : Service() {
     }
 
     private fun runGeneration() {
-        if (!InferenceBridge.isAvailable()) return
+        if (!InferenceBridge.isAvailable) return
 
         val prefs = getSharedPreferences("randomdream_prefs", Context.MODE_PRIVATE)
         val settings = JSONObject(prefs.getString("app_settings_v1", "{}") ?: "{}")
@@ -91,7 +91,7 @@ class BackgroundGenerationService : Service() {
                 bitmap,
                 null,
                 true,
-                WallpaperManager.FLAG_SET_SYSTEM or WallpaperManager.FLAG_SET_LOCKSCREEN,
+                WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK,
             )
         } else {
             @Suppress("DEPRECATION")

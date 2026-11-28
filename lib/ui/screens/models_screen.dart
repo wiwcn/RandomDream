@@ -10,10 +10,10 @@ import '../components/setting_item.dart';
 import '../components/settings_section.dart';
 import '../theme/app_theme.dart';
 
-/// Model tab: one section per package, a single size line and one action.
-/// Vendor blurbs, tags and paths were removed — they repeated the name and the
-/// download button already says what it does.
-class ModelsScreen extends StatelessWidget {
+/// Model tab: 48 packages, grouped by family, filtered by a search field.
+/// Each card is a name, one meta line and one action — the repository blurb and
+/// the tag list said nothing the name did not already say.
+class ModelsScreen extends StatefulWidget {
   const ModelsScreen({
     Key? key,
     required this.controller,
@@ -24,11 +24,37 @@ class ModelsScreen extends StatelessWidget {
   final ValueChanged<int> onIndexChanged;
 
   @override
+  State<ModelsScreen> createState() => _ModelsScreenState();
+}
+
+class _ModelsScreenState extends State<ModelsScreen> {
+  final TextEditingController _query = TextEditingController();
+
+  AppController get controller => widget.controller;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final AppPalette palette = context.palette;
     final int installed = controller.marketModels
         .where((MarketModel model) => controller.isModelInstalled(model))
         .length;
+    final String query = _query.text.trim().toLowerCase();
+    final List<MarketModel> visible = controller.marketModels
+        .where((MarketModel model) =>
+            query.isEmpty ||
+            model.name.toLowerCase().contains(query) ||
+            model.family.toLowerCase().contains(query))
+        .toList();
+    final Map<String, List<MarketModel>> groups = <String, List<MarketModel>>{};
+    for (final MarketModel model in visible) {
+      groups.putIfAbsent(model.family, () => <MarketModel>[]).add(model);
+    }
 
     return PageScaffold(
       title: '模型',
@@ -43,6 +69,17 @@ class ModelsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.only(top: 8, bottom: 24),
         children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              controller: _query,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                hintText: '搜索',
+                prefixIcon: Icon(Icons.search),
+              ),
+            ),
+          ),
           if (controller.marketError != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -60,12 +97,33 @@ class ModelsScreen extends StatelessWidget {
                 ),
               ),
             ),
-          for (final MarketModel model in controller.marketModels) ...<Widget>[
+          for (final MapEntry<String, List<MarketModel>> group
+              in groups.entries) ...<Widget>[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: _ModelCard(model: model, controller: controller),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(
+                group.key,
+                style: Theme.of(context).textTheme.titleSmall!.copyWith(
+                      color: palette.onSurfaceVariant,
+                    ),
+              ),
             ),
+            for (final MarketModel model in group.value)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: _ModelCard(model: model, controller: controller),
+              ),
           ],
+          if (visible.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                '无匹配',
+                style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                      color: palette.onSurfaceVariant,
+                    ),
+              ),
+            ),
           SettingsSection(
             children: <Widget>[
               SettingItem(
@@ -206,8 +264,7 @@ class _ModelCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${model.sizeLabel} · ${model.backend.shortLabel} · '
-              '${model.license}',
+              '${model.sizeLabel} · ${model.backend.shortLabel}',
               style: text.bodySmall!.copyWith(color: palette.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
