@@ -12,10 +12,13 @@ struct GenerationOptions {
   std::string negativePrompt;
   std::string backend;   // qnn_npu | mnn_cpu | mnn_gpu
   std::string outputDirectory;
+  std::string modelPath;    // explicit model dir (optional)
+  std::string modelsRoot;   // root that holds installed packages
   int seed = 0;
   int width = 512;
   int height = 512;
   int steps = 20;
+  int threads = 4;
 };
 
 struct GenerationOutput {

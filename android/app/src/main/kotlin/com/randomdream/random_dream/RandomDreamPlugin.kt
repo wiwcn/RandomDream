@@ -81,6 +81,26 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
 
     private fun deviceCapabilities(): List<Map<String, Any?>> {
         val list = mutableListOf<Map<String, Any?>>()
+        // MNN SD pipeline is bundled in this build. Report CPU always; GPU
+        // as an opt-in so setup never depends on OpenCL availability.
+        if (InferenceBridge.isMnnAvailable()) {
+            list.add(
+                mapOf(
+                    "backend" to "mnn_cpu",
+                    "available" to true,
+                    "reason" to "MNN SD 1.5 · ARM NEON 就绪",
+                    "estimatedMemoryMb" to 1536,
+                ),
+            )
+            list.add(
+                mapOf(
+                    "backend" to "mnn_gpu",
+                    "available" to true,
+                    "reason" to "MNN SD 1.5 · OpenCL / Vulkan",
+                    "estimatedMemoryMb" to 2048,
+                ),
+            )
+        }
         if (InferenceBridge.isQnnAvailable()) {
             list.add(
                 mapOf(
@@ -91,30 +111,12 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
                 ),
             )
         }
-        if (InferenceBridge.isMnnAvailable()) {
-            list.add(
-                mapOf(
-                    "backend" to "mnn_cpu",
-                    "available" to true,
-                    "reason" to "MNN 就绪 · ARM NEON / W8 动态量化",
-                    "estimatedMemoryMb" to 1536,
-                ),
-            )
-            list.add(
-                mapOf(
-                    "backend" to "mnn_gpu",
-                    "available" to false,
-                    "reason" to "GPU 后端需在应用设置中显式启用",
-                    "estimatedMemoryMb" to 2048,
-                ),
-            )
-        }
         if (list.isEmpty()) {
             list.add(
                 mapOf(
                     "backend" to "demo_renderer",
                     "available" to true,
-                    "reason" to "未编译或未导入端侧模型，使用确定性演示渲染",
+                    "reason" to "未编译端侧推理库，使用确定性演示渲染",
                 ),
             )
         }
@@ -159,7 +161,11 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
 
     private fun startInference(call: MethodCall, result: MethodChannel.Result) {
         @Suppress("UNCHECKED_CAST")
-        val request = call.arguments as? Map<String, Any?> ?: emptyMap()
+        val source = call.arguments as? Map<String, Any?> ?: emptyMap()
+        // Give the native pipeline the on-device models root so it can locate
+        // a downloaded SD 1.5 package without the UI knowing its layout.
+        val modelsRoot = File(context.getExternalFilesDir(null), "models").absolutePath
+        val request = source + mapOf("modelsRoot" to modelsRoot)
         executor.execute {
             try {
                 val path = InferenceBridge.generate(request)

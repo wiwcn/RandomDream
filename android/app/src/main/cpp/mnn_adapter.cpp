@@ -1,5 +1,6 @@
 #include "mnn_adapter.h"
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -8,109 +9,186 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <exception>
 #include <sstream>
+#include <string>
+#include <vector>
 
-#ifdef RANDOMDREAM_ENABLE_MNN
-#include <MNN/Interpreter.hpp>
-#include <MNN/Tensor.hpp>
-#endif
-
-#ifdef RANDOMDREAM_ENABLE_SDCPP
-extern "C" int sdcpp_generate(const char* request_json, char* out_path, int out_size);
-#endif
+#include "pipeline.hpp"
 
 namespace randomdream {
 
 namespace {
 std::atomic<bool> g_cancelled{false};
+
+bool fileExists(const std::string& path) {
+    struct stat st {};
+    return ::stat(path.c_str(), &st) == 0 && st.st_size > 0;
 }
+
+bool directoryExists(const std::string& path) {
+    struct stat st {};
+    return ::stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+bool looksLikeSd15Model(const std::string& dir) {
+    // The MNN SD 1.5 package layout: text_encoder/unet/vae_decoder graphs.
+    return fileExists(dir + "/text_encoder.mnn") &&
+           fileExists(dir + "/unet.mnn") &&
+           fileExists(dir + "/vae_decoder.mnn");
+}
+
+// Resolve the directory that actually contains the .mnn graphs. Downloaded
+// packages land in models/<id>/general/, but a user may point at the package
+// root or a nested folder. Prefer the requested path, then common children.
+std::string resolveModelDir(const std::string& requested,
+                            const std::string& modelsRoot) {
+    std::vector<std::string> candidates;
+    if (!requested.empty()) {
+        candidates.push_back(requested);
+        candidates.push_back(requested + "/general");
+    }
+    if (!modelsRoot.empty()) {
+        candidates.push_back(modelsRoot);
+        candidates.push_back(modelsRoot + "/general");
+        // Walk one level down so any installed package is discoverable.
+        DIR* dir = ::opendir(modelsRoot.c_str());
+        if (dir != nullptr) {
+            struct dirent* entry;
+            while ((entry = ::readdir(dir)) != nullptr) {
+                std::string name = entry->d_name;
+                if (name == "." || name == "..") continue;
+                candidates.push_back(modelsRoot + "/" + name);
+                candidates.push_back(modelsRoot + "/" + name + "/general");
+            }
+            ::closedir(dir);
+        }
+    }
+    for (const auto& c : candidates) {
+        if (looksLikeSd15Model(c)) return c;
+    }
+    return std::string();
+}
+
+std::string jsonString(const std::string& json, const char* key) {
+    const std::string needle = std::string("\"") + key + "\"";
+    size_t p = json.find(needle);
+    if (p == std::string::npos) return std::string();
+    p = json.find(':', p + needle.size());
+    if (p == std::string::npos) return std::string();
+    size_t b = json.find('"', p + 1);
+    if (b == std::string::npos) return std::string();
+    size_t e = b + 1;
+    while (e < json.size() && !(json[e] == '"' && json[e - 1] != '\\')) ++e;
+    if (e >= json.size()) return std::string();
+    return json.substr(b + 1, e - b - 1);
+}
+
+int jsonInt(const std::string& json, const char* key, int fallback) {
+    const std::string needle = std::string("\"") + key + "\"";
+    size_t p = json.find(needle);
+    if (p == std::string::npos) return fallback;
+    p = json.find(':', p + needle.size());
+    if (p == std::string::npos) return fallback;
+    char* end = nullptr;
+    long v = std::strtol(json.c_str() + p + 1, &end, 10);
+    return end == json.c_str() + p + 1 ? fallback : (int)v;
+}
+
+}  // namespace
 
 MappedModel::MappedModel() : fd_(-1), data_(nullptr), size_(0) {}
 
 MappedModel::~MappedModel() {
-  if (data_ != nullptr && size_ > 0) {
-    munmap(data_, size_);
-  }
-  if (fd_ >= 0) {
-    close(fd_);
-  }
+    if (data_ != nullptr && size_ > 0) ::munmap(data_, size_);
+    if (fd_ >= 0) ::close(fd_);
 }
 
 bool MappedModel::open(const std::string& path) {
-  fd_ = ::open(path.c_str(), O_RDONLY);
-  if (fd_ < 0) return false;
-  struct stat st {};
-  if (fstat(fd_, &st) != 0 || st.st_size <= 0) return false;
-  size_ = static_cast<size_t>(st.st_size);
-  void* mapped = mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, fd_, 0);
-  if (mapped == MAP_FAILED) {
-    size_ = 0;
-    return false;
-  }
-  data_ = mapped;
-  return true;
+    fd_ = ::open(path.c_str(), O_RDONLY);
+    if (fd_ < 0) return false;
+    struct stat st {};
+    if (::fstat(fd_, &st) != 0 || st.st_size <= 0) return false;
+    size_ = (size_t)st.st_size;
+    void* mapped = ::mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, fd_, 0);
+    if (mapped == MAP_FAILED) { size_ = 0; return false; }
+    data_ = mapped;
+    return true;
 }
 
 bool hasQnn() {
 #ifdef RANDOMDREAM_ENABLE_QNN
-  // QNN is only bundled on builds linked against the Qualcomm AI Engine SDK.
-  return true;
+    return true;
 #else
-  return false;
+    return false;
 #endif
 }
 
 bool hasMnn() {
 #ifdef RANDOMDREAM_ENABLE_MNN
-  return true;
+    return true;
 #else
-  return false;
+    return false;
 #endif
 }
 
 bool isBackendAvailable(const std::string& backend) {
-  if (backend == "qnn_npu") return hasQnn();
-  if (backend == "mnn_cpu" || backend == "mnn_gpu") return hasMnn();
-  return false;
+    if (backend == "qnn_npu") return hasQnn();
+    if (backend == "mnn_cpu" || backend == "mnn_gpu") return hasMnn();
+    return false;
 }
 
 void cancelGeneration() { g_cancelled.store(true); }
 
 GenerationOutput generate(const GenerationOptions& options) {
-  g_cancelled.store(false);
-  GenerationOutput output;
+    g_cancelled.store(false);
+    GenerationOutput output;
 
-  if (options.outputDirectory.empty()) {
-    output.error = "Output directory is empty";
-    return output;
-  }
+    if (options.outputDirectory.empty()) {
+        output.error = "Output directory is empty";
+        return output;
+    }
 
-#ifdef RANDOMDREAM_ENABLE_SDCPP
-  // The diffusion pipeline itself lives in stable-diffusion.cpp (or an
-  // equivalent engine). RandomDream owns scheduling, context injection and
-  // the wallpaper surface, not the math kernel.
-  std::ostringstream request;
-  request << "{\"prompt\":\"" << options.prompt
-          << "\",\"negative\":\"" << options.negativePrompt
-          << "\",\"seed\":" << options.seed
-          << ",\"width\":" << options.width
-          << ",\"height\":" << options.height
-          << ",\"steps\":" << options.steps
-          << ",\"backend\":\"" << options.backend << "\"}";
-  char pathBuffer[1024] = {0};
-  const int rc = sdcpp_generate(request.str().c_str(), pathBuffer, sizeof(pathBuffer));
-  if (rc != 0 || pathBuffer[0] == '\0') {
-    output.error = "Diffusion pipeline returned code " + std::to_string(rc);
+#ifndef RANDOMDREAM_ENABLE_MNN
+    output.error = "MNN backend is not compiled into this build";
     return output;
-  }
-  output.filePath = pathBuffer;
-  return output;
 #else
-  (void)options;
-  output.error =
-      "No diffusion pipeline is linked. Build with -PenableNativeInference=true "
-      "and provide MNN/QNN or stable-diffusion.cpp libraries, or use the demo renderer.";
-  return output;
+    const std::string modelDir = resolveModelDir(options.modelPath, options.modelsRoot);
+    if (modelDir.empty()) {
+        output.error =
+            "未找到 SD 1.5 MNN 模型。请先在模型页下载 'SD 1.5 · MNN' 模型包。";
+        return output;
+    }
+
+    int backend = MNN_FORWARD_CPU;
+    if (options.backend == "mnn_gpu") backend = MNN_FORWARD_OPENCL;
+    else if (options.backend == "qnn_npu") backend = MNN_FORWARD_CPU;
+
+    std::string outPath = options.outputDirectory;
+    if (outPath.empty() || outPath.back() == '/') outPath += "rd.png";
+    else outPath += "/rd.png";
+
+    // Avoid collisions using the seed.
+    outPath = options.outputDirectory + "/rd_" + std::to_string(options.seed) + ".png";
+
+    try {
+        diffusion::Pipeline pipeline(modelDir, backend, options.threads);
+        const bool ok = pipeline.run(options.prompt, outPath, options.seed, nullptr);
+        if (g_cancelled.load()) {
+            output.error = "Generation cancelled";
+            return output;
+        }
+        if (!ok || !fileExists(outPath)) {
+            output.error = "MNN diffusion pipeline failed to produce an image";
+            return output;
+        }
+        output.filePath = outPath;
+    } catch (const std::exception& e) {
+        output.error = std::string("Inference error: ") + e.what();
+    } catch (...) {
+        output.error = "Unknown inference error";
+    }
+    return output;
 #endif
 }
 

@@ -18,11 +18,22 @@ QNN NPU (Hexagon V68+)  →  MNN CPU (NEON, W8)  →  MNN GPU (Vulkan/OpenCL)  �
 
 | 文件 | 职责 |
 | --- | --- |
-| `mnn_adapter.h/.cpp` | `MappedModel`（mmap）、后端探测、生成入口、取消标志 |
+| `mnn_adapter.h/.cpp` | 后端探测、模型发现、生成入口、取消标志 |
+| `pipeline/pipeline.cpp` | MNN Stable Diffusion 1.5 推理（text_encoder → unet → vae_decoder） |
+| `pipeline/clip_tokenizer.cpp` | CLIP BPE 分词，读取模型包的 `vocab.json` + `merges.txt` |
 | `random_dream_jni.cpp` | JNI 桥接，请求 JSON 解析与异常转换 |
-| `CMakeLists.txt` | 可选后端开关 |
+| `CMakeLists.txt` | 链接预编译 MNN 运行时 |
 
-默认编译产物只是一个可工作的 JNI 桥：探测返回 `false`，`generate()` 返回明确错误。启用 `RD_ENABLE_SDCPP` 并链接扩散管道后，`sdcpp_generate()` 被调用，返回生成文件路径。
+**真渲染器已接入（默认编译）**。MNN 运行时以预编译 `.so` 形式随 APK 分发（位于
+`src/main/jniLibs/<abi>/`，来自 MNN 2.9.0 Android 包），native 层直接调用 MNN 官方
+SD 1.5 pipeline 出图，不再依赖任何外部 SDK。模型发现逻辑会在 `models/` 下定位已下载
+的 `MNN/stable-diffusion-v1-5-mnn` 包（自动识别 `general/` 子目录）。
+
+- `mnn_cpu`：ARM NEON，通用后端，默认可用；
+- `mnn_gpu`：OpenCL / Vulkan，设置中可切换；
+- 设备未安装模型时，native 返回明确错误，Dart 层据此提示用户先下载模型。
+
+若需构建无 native 依赖的演示版：`flutter build apk --release -PdisableNativeInference`。
 
 ## 为什么默认不捆绑模型
 

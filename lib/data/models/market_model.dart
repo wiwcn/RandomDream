@@ -109,10 +109,6 @@ class MarketModel {
 ///   SD 1.5 MNN zips, SDXL QNN (8 Gen 3+), Anima Turbo QNN (8 Gen 3+).
 class MarketCatalog {
   static const String _mnnRepo = 'MNN/stable-diffusion-v1-5-mnn';
-  static const String _sd15NpuRepo = 'xororz/sd-qnn';
-  static const String _sd15CpuRepo = 'xororz/sd-mnn';
-  static const String _sdxlRepo = 'xororz/sdxl-qnn';
-  static const String _animaRepo = 'xororz/anima-qnn';
 
   static const List<MarketFile> _cpuFiles = <MarketFile>[
     MarketFile(path: 'general/alphas.txt', size: 6999),

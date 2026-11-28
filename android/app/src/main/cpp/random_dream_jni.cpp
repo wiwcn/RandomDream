@@ -82,10 +82,13 @@ Java_com_randomdream_random_1dream_InferenceBridge_nativeGenerate(
   options.negativePrompt = jsonString(request, "negativePrompt");
   options.backend = jsonString(request, "backend");
   options.outputDirectory = jsonString(request, "outputDirectory");
+  options.modelPath = jsonString(request, "modelPath");
+  options.modelsRoot = jsonString(request, "modelsRoot");
   options.seed = jsonInt(request, "seed", 0);
   options.width = jsonInt(request, "width", 512);
   options.height = jsonInt(request, "height", 512);
   options.steps = jsonInt(request, "steps", 20);
+  options.threads = jsonInt(request, "threads", 4);
 
   const randomdream::GenerationOutput output = randomdream::generate(options);
   if (!output.error.empty()) {

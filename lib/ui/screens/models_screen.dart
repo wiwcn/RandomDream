@@ -247,28 +247,81 @@ class _ModelCard extends StatelessWidget {
     final DownloadProgress? progress =
         downloading ? controller.downloadProgress : null;
 
+    final Widget action;
+    if (installed) {
+      action = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.check_circle, size: 16, color: palette.primary),
+          const SizedBox(width: 4),
+          Text(
+            '已下载',
+            style: text.labelLarge!.copyWith(color: palette.primary),
+          ),
+          IconButton(
+            tooltip: '删除',
+            onPressed: () => _confirmDelete(context),
+            icon: Icon(Icons.delete_outline, size: 20, color: palette.error),
+          ),
+        ],
+      );
+    } else {
+      action = OutlinedButton.icon(
+        onPressed: () => controller.downloadModel(model),
+        icon: const Icon(Icons.download, size: 16),
+        label: const Text('下载'),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          minimumSize: const Size(0, 36),
+          textStyle: text.labelLarge,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      );
+    }
+
     return Material(
       color: palette.surfaceContainerLow,
       borderRadius: AppRadius.mediumAll,
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              model.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.titleMedium!.copyWith(color: palette.onSurface),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        model.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium!
+                            .copyWith(color: palette.onSurface),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${model.sizeLabel} · ${model.backend.shortLabel}',
+                        style: text.bodySmall!
+                            .copyWith(color: palette.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (downloading)
+                  TextButton(
+                    onPressed: controller.cancelDownload,
+                    child: const Text('取消'),
+                  )
+                else
+                  action,
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              '${model.sizeLabel} · ${model.backend.shortLabel}',
-              style: text.bodySmall!.copyWith(color: palette.onSurfaceVariant),
-            ),
-            const SizedBox(height: 12),
             if (downloading) ...<Widget>[
+              const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(2),
                 child: LinearProgressIndicator(
@@ -276,50 +329,15 @@ class _ModelCard extends StatelessWidget {
                   minHeight: 4,
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      progress == null
-                          ? '连接中'
-                          : '${(progress.percent * 100).toStringAsFixed(0)}%',
-                      style: text.bodySmall!
-                          .copyWith(color: palette.onSurfaceVariant),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: controller.cancelDownload,
-                    child: const Text('取消'),
-                  ),
-                ],
+              const SizedBox(height: 6),
+              Text(
+                progress == null
+                    ? '连接中'
+                    : '${(progress.percent * 100).toStringAsFixed(0)}%',
+                style:
+                    text.bodySmall!.copyWith(color: palette.onSurfaceVariant),
               ),
-            ] else if (installed)
-              Row(
-                children: <Widget>[
-                  Icon(Icons.check_circle, size: 18, color: palette.primary),
-                  const SizedBox(width: 6),
-                  Text(
-                    '已下载',
-                    style: text.labelLarge!.copyWith(color: palette.primary),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => _confirmDelete(context),
-                    child: Text('删除', style: TextStyle(color: palette.error)),
-                  ),
-                ],
-              )
-            else
-              SizedBox(
-                height: 48,
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => controller.downloadModel(model),
-                  icon: const Icon(Icons.download, size: 18),
-                  label: const Text('下载'),
-                ),
-              ),
+            ],
           ],
         ),
       ),

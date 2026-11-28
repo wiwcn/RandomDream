@@ -54,17 +54,24 @@ android {
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
 
-        // Native inference is opt-in so a plain build needs no NDK / QNN SDK.
-        if (project.hasProperty('enableNativeInference')) {
+        // The MNN diffusion pipeline is compiled in by default. Prebuilt MNN
+        // runtime .so files live in src/main/jniLibs/<abi>. Pass
+        // -PdisableNativeInference to build a demo-only APK without NDK.
+        if (!project.hasProperty('disableNativeInference')) {
+            ndk {
+                abiFilters 'arm64-v8a', 'armeabi-v7a'
+            }
             externalNativeBuild {
                 cmake {
                     abiFilters 'arm64-v8a', 'armeabi-v7a'
+                    arguments '-DANDROID_STL=c++_shared'
+                    cppFlags '-frtti -fexceptions'
                 }
             }
         }
     }
 
-    if (project.hasProperty('enableNativeInference')) {
+    if (!project.hasProperty('disableNativeInference')) {
         externalNativeBuild {
             cmake {
                 path 'src/main/cpp/CMakeLists.txt'

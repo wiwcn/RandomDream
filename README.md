@@ -4,8 +4,8 @@
 
 RandomDream 是一款完全在设备端推理的壁纸应用。它把你的提示词与当下的**天气、时间、季节**组合成上下文提示词，在手机本地生成图像，并自动替换主屏幕 / 锁屏壁纸。没有云端请求，没有账号，生成结果不离开设备。
 
-> 状态：**v1.4.0 — 可运行的架构骨架 + 完整演示渲染器 + 82 个模型包的下载市场 + 极简 Material You 界面**。
-> 端侧扩散模型管道以可插拔适配层形式提供，导入模型并启用原生后端后即可切换到真实推理。
+> 状态：**v1.4.0 — MNN 端侧扩散渲染器已接入 + 82 个模型包的下载市场 + 极简 Material You 界面**。
+> 安装 `SD 1.5 · MNN` 模型包后，壁纸由设备端的 Stable Diffusion 1.5 模型真实生成；未安装时回退到演示渲染器。
 
 ## 界面截图
 
@@ -75,11 +75,14 @@ Material Theme Builder 配色、同一套 12 / 20 / 28 dp 圆角、同一套 Mat
 
 | 后端 | 平台 | 状态 | 备注 |
 | --- | --- | --- | --- |
+| MNN CPU (ARM NEON) | Android | **已接入** | SD 1.5 pipeline 编入 APK，随 `MNN/stable-diffusion-v1-5-mnn` 模型出图 |
+| MNN GPU (Vulkan/OpenCL) | Android | 已接入 | 设置中可切换；设备无对应驱动时回退 CPU |
 | Qualcomm Hexagon NPU (QNN) | Android | 适配层就绪 | 需 QNN SDK 与 `.dlc` 模型；Hexagon V68+（骁龙 855 起） |
-| MNN CPU (ARM NEON) | Android | 适配层就绪 | W8 动态量化，通用回退路径 |
-| MNN GPU (Vulkan/OpenCL) | Android | 预留 | 需在设置中显式启用 |
 | Apple Silicon Metal / Core ML | iOS / macOS | 预留 | iOS 不提供第三方改壁纸 API，仅保留推理接口 |
-| 演示渲染器 | 全部 | **可用** | 确定性程序化绘制，无模型依赖 |
+| 演示渲染器 | 全部 | **可用** | 未安装模型时的确定性程序化绘制 |
+
+> 真渲染器基于 MNN 官方 SD 1.5 pipeline（MNN 2.9.0 运行时）+ 自写 CLIP BPE 分词器，
+> 直接读取模型包的 `vocab.json` + `merges.txt` + `*.mnn`。详见 [docs/INFERENCE.md](docs/INFERENCE.md)。
 
 > 参考基线：骁龙 855 / 麒麟 980 / 天玑 800 级别设备，2 GiB 以内模型，512×512 输出。实际速度取决于模型结构与量化方式。
 

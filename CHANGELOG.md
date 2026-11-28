@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.0 (2026-11-28)
+
+### Added
+- **MNN 端侧扩散渲染器真正接入**。此前 `generate()` 调用的是不存在的 `sdcpp_generate`，
+  默认 APK 不编译 native 库，所有生成都走演示渲染器——下载的模型一个都用不上。本次把
+  MNN 官方 SD 1.5 pipeline（text_encoder → unet → vae_decoder）编译进 APK：
+  - 随包分发 MNN 2.9.0 运行时（`libMNN` / `libMNN_Express` / `libMNNOpenCV`），CPU 与 GPU 两种 ABI；
+  - 自写 CLIP byte-level BPE 分词器，直接读模型包的 `vocab.json` + `merges.txt`
+    （3.6.2 官方 pipeline 需要拿不到的 `tokenizer.mtok`，故采用 2.9.0 pipeline + 自写分词适配）；
+  - native 层自动在 `models/` 下定位已下载的 `SD 1.5 · MNN` 包，支持显式路径与 `general/` 子目录；
+  - 后端可切 CPU / OpenCL，进度回调贯通，可取消。
+- 设备能力上报改为真实反映：MNN CPU / GPU 可用时不报演示模式。
+
+### Changed
+- 默认构建即带 native 推理；`flutter build apk -PdisableNativeInference` 可构建纯演示版。
+- NDK/CMake 补齐（NDK 21.1.6352462、CMake 3.18.1），国内镜像下载。
+
 ## 1.4.0 (2026-11-28)
 
 ### Added
