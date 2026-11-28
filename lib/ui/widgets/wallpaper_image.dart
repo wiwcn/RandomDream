@@ -13,7 +13,7 @@ class WallpaperImage extends StatelessWidget {
     this.filePath,
     this.fit = BoxFit.cover,
     this.iconSize = 40,
-    this.placeholderText = '首次生成后，这里会显示你的专属壁纸',
+    this.placeholderText = '',
   }) : super(key: key);
 
   final String? filePath;

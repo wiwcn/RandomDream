@@ -7,9 +7,9 @@ import '../components/setting_item.dart';
 import '../components/settings_section.dart';
 import '../theme/app_theme.dart';
 
-/// Settings tab, a direct port of GPT Mobile's `SettingScreen`: stacked
-/// `SettingsSection` groups with 24 dp spacing, plain rows and trailing
-/// controls, no cards inside cards.
+/// Settings tab. Every row is a label plus its current value — the supporting
+/// sentences were removed, since the label and the control already say the same
+/// thing twice.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     Key? key,
@@ -27,12 +27,10 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = context.palette;
-    final TextTheme text = Theme.of(context).textTheme;
     final AppSettings settings = _settings;
 
     return PageScaffold(
       title: '设置',
-      subtitle: '全部推理在设备本地完成',
       body: ListView(
         padding: const EdgeInsets.only(top: 8, bottom: 24),
         children: <Widget>[
@@ -41,7 +39,7 @@ class SettingsScreen extends StatelessWidget {
             children: <Widget>[
               SettingItem(
                 leading: const Icon(Icons.home_outlined),
-                title: '应用到主屏幕',
+                title: '主屏幕',
                 trailing: Switch(
                   value: settings.applyToHomeScreen,
                   onChanged: (bool value) =>
@@ -51,7 +49,7 @@ class SettingsScreen extends StatelessWidget {
               const SectionDivider(),
               SettingItem(
                 leading: const Icon(Icons.lock_outline),
-                title: '应用到锁屏',
+                title: '锁屏',
                 trailing: Switch(
                   value: settings.applyToLockScreen,
                   onChanged: (bool value) =>
@@ -62,12 +60,11 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           SettingsSection(
-            title: '自动生成',
+            title: '自动',
             children: <Widget>[
               SettingItem(
                 leading: const Icon(Icons.autorenew),
-                title: '自动轮换壁纸',
-                description: '按固定间隔在后台生成并替换',
+                title: '自动轮换',
                 trailing: Switch(
                   value: settings.autoRotate,
                   onChanged: (bool value) =>
@@ -76,7 +73,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SectionDivider(),
               _SliderRow(
-                title: '轮换间隔',
+                title: '间隔',
                 valueLabel: '${settings.rotateIntervalMinutes} 分钟',
                 value: settings.rotateIntervalMinutes.toDouble(),
                 min: 15,
@@ -89,8 +86,7 @@ class SettingsScreen extends StatelessWidget {
               const SectionDivider(),
               SettingItem(
                 leading: const Icon(Icons.battery_charging_full),
-                title: '仅在充电时生成',
-                description: '深夜插电时调度，第二天早上换新',
+                title: '仅充电',
                 trailing: Switch(
                   value: settings.onlyWhenCharging,
                   onChanged: (bool value) =>
@@ -100,7 +96,7 @@ class SettingsScreen extends StatelessWidget {
               const SectionDivider(),
               SettingItem(
                 leading: const Icon(Icons.bedtime_outlined),
-                title: '仅在夜间生成',
+                title: '仅夜间',
                 trailing: Switch(
                   value: settings.onlyAtNight,
                   onChanged: (bool value) =>
@@ -111,8 +107,13 @@ class SettingsScreen extends StatelessWidget {
               SettingItem(
                 leading: const Icon(Icons.nights_stay_outlined),
                 title: '夜间时段',
-                description:
-                    '${_hour(settings.nightStartHour)} – ${_hour(settings.nightEndHour)}',
+                trailing: Text(
+                  '${_hour(settings.nightStartHour)}–'
+                  '${_hour(settings.nightEndHour)}',
+                  style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                        color: palette.onSurfaceVariant,
+                      ),
+                ),
                 showChevron: true,
                 onTap: () => _pickNightWindow(context),
               ),
@@ -124,8 +125,7 @@ class SettingsScreen extends StatelessWidget {
             children: <Widget>[
               SettingItem(
                 leading: const Icon(Icons.wb_sunny_outlined),
-                title: '注入环境元素',
-                description: '把季节、时段、天气写入提示词',
+                title: '环境元素',
                 trailing: Switch(
                   value: settings.contextAware,
                   onChanged: (bool value) =>
@@ -135,14 +135,19 @@ class SettingsScreen extends StatelessWidget {
               const SectionDivider(),
               SettingItem(
                 leading: const Icon(Icons.cloud_outlined),
-                title: '天气来源',
-                description: settings.weatherSource.label,
+                title: '天气',
+                trailing: Text(
+                  settings.weatherSource.label,
+                  style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                        color: palette.onSurfaceVariant,
+                      ),
+                ),
                 showChevron: true,
                 onTap: () => _pickWeatherSource(context),
               ),
               const SectionDivider(),
               _SliderRow(
-                title: '模型内存上限',
+                title: '内存上限',
                 valueLabel: '${settings.maxModelMemoryMb} MB',
                 value: settings.maxModelMemoryMb.toDouble(),
                 min: 1024,
@@ -160,12 +165,11 @@ class SettingsScreen extends StatelessWidget {
             children: <Widget>[
               SettingItem(
                 leading: const Icon(Icons.text_fields),
-                title: '提示词模板',
-                description: settings.promptTemplate,
+                title: '画面',
                 showChevron: true,
                 onTap: () => _editPrompt(
                   context,
-                  title: '提示词模板',
+                  title: '画面',
                   initial: settings.promptTemplate,
                   onSave: (String value) =>
                       _update(settings.copyWith(promptTemplate: value)),
@@ -174,12 +178,11 @@ class SettingsScreen extends StatelessWidget {
               const SectionDivider(),
               SettingItem(
                 leading: const Icon(Icons.block),
-                title: '负向提示',
-                description: settings.negativePrompt,
+                title: '负向',
                 showChevron: true,
                 onTap: () => _editPrompt(
                   context,
-                  title: '负向提示',
+                  title: '负向',
                   initial: settings.negativePrompt,
                   onSave: (String value) =>
                       _update(settings.copyWith(negativePrompt: value)),
@@ -191,39 +194,24 @@ class SettingsScreen extends StatelessWidget {
           SettingsSection(
             title: '关于',
             children: <Widget>[
-              const SettingItem(
-                leading: Icon(Icons.info_outline),
-                title: '版本',
-                description: '1.2.0 (3) · Flutter 3.0',
-              ),
-              const SectionDivider(),
               SettingItem(
-                leading: const Icon(Icons.devices_other),
-                title: '设备',
-                description: controller.deviceInfo.isEmpty
-                    ? '读取中…'
-                    : controller.deviceInfo.entries
-                        .take(2)
-                        .map((MapEntry<String, dynamic> e) =>
-                            '${e.key}: ${e.value}')
-                        .join(' · '),
+                leading: const Icon(Icons.info_outline),
+                title: '版本',
+                trailing: Text(
+                  '1.3.0',
+                  style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                        color: palette.onSurfaceVariant,
+                      ),
+                ),
               ),
               const SectionDivider(),
               SettingItem(
                 leading: const Icon(Icons.code),
-                title: '开源许可',
-                description: 'MIT License',
+                title: '许可',
                 showChevron: true,
                 onTap: () => _showLicense(context),
               ),
             ],
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: Text(
-              'RandomDream · 每次点亮都是新的一张',
-              style: text.labelSmall!.copyWith(color: palette.onSurfaceVariant),
-            ),
           ),
         ],
       ),
@@ -251,7 +239,7 @@ class SettingsScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
                   child: Text(
-                    '天气来源',
+                    '天气',
                     style: Theme.of(sheetContext).textTheme.headlineSmall,
                   ),
                 ),
@@ -343,7 +331,6 @@ class SettingsScreen extends StatelessWidget {
           controller: field,
           maxLines: 4,
           minLines: 3,
-          decoration: const InputDecoration(hintText: '输入提示词'),
         ),
         actions: <Widget>[
           TextButton(

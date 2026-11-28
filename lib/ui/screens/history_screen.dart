@@ -32,9 +32,8 @@ class HistoryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return PageScaffold(
       title: '画廊',
-      subtitle: controller.records.isEmpty
-          ? '所有生成记录都会留在这里'
-          : '共 ${controller.records.length} 张 · 点击任意一张设为壁纸',
+      subtitle:
+          controller.records.isEmpty ? null : '${controller.records.length} 张',
       actions: <Widget>[
         if (controller.records.isNotEmpty)
           IconButton(
@@ -46,8 +45,8 @@ class HistoryScreen extends StatelessWidget {
       body: controller.records.isEmpty
           ? const EmptyState(
               icon: Icons.photo_library_outlined,
-              title: '还没有壁纸',
-              description: '回到「梦境」或「创作」生成第一张，它会自动出现在这里。',
+              title: '暂无壁纸',
+              description: '生成后保存在这里',
             )
           : GridView.builder(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -75,7 +74,7 @@ class HistoryScreen extends StatelessWidget {
       context: context,
       builder: (BuildContext context) => AlertDialog(
         title: const Text('清空历史记录'),
-        content: const Text('该操作无法撤销，已应用的壁纸不会被移除。'),
+        content: const Text('无法撤销，已应用的壁纸不受影响。'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -162,7 +161,7 @@ class _GalleryTile extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              '${record.backend.shortLabel} · seed ${record.seed}',
+              record.backend.shortLabel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: text.labelSmall!.copyWith(color: palette.onSurfaceVariant),

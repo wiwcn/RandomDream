@@ -30,15 +30,15 @@ extension InferenceBackendX on InferenceBackend {
   String get label {
     switch (this) {
       case InferenceBackend.qnnNpu:
-        return '骁龙 Hexagon NPU (QNN)';
+        return 'NPU 推理';
       case InferenceBackend.mnnCpu:
-        return 'MNN CPU (ARM NEON)';
+        return 'CPU 推理';
       case InferenceBackend.mnnGpu:
-        return 'MNN GPU (Vulkan / OpenCL)';
+        return 'GPU 推理';
       case InferenceBackend.metalGpu:
-        return 'Apple Silicon Metal (预留)';
+        return 'Metal 推理';
       case InferenceBackend.demoRenderer:
-        return '演示渲染器 (无模型)';
+        return '演示模式';
     }
   }
 

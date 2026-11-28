@@ -15,6 +15,7 @@ class DestinationCard extends StatelessWidget {
     this.enabled = true,
     this.leadingIcon,
     this.trailing,
+    this.contentPadding = const EdgeInsets.all(20),
   }) : super(key: key);
 
   final String title;
@@ -24,6 +25,7 @@ class DestinationCard extends StatelessWidget {
   final bool enabled;
   final IconData? leadingIcon;
   final Widget? trailing;
+  final EdgeInsetsGeometry contentPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +48,7 @@ class DestinationCard extends StatelessWidget {
       child: InkWell(
         onTap: enabled ? onTap : null,
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: contentPadding,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[

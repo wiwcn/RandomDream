@@ -33,14 +33,14 @@ class _RandomDreamAppState extends State<RandomDreamApp> {
   static const List<NavigationDestination> _destinations =
       <NavigationDestination>[
     NavigationDestination(
-      icon: Icon(Icons.auto_awesome_outlined),
-      selectedIcon: Icon(Icons.auto_awesome),
-      label: '梦境',
+      icon: Icon(Icons.play_circle_outline),
+      selectedIcon: Icon(Icons.play_circle),
+      label: '开始',
     ),
     NavigationDestination(
-      icon: Icon(Icons.edit_outlined),
-      selectedIcon: Icon(Icons.edit),
-      label: '创作',
+      icon: Icon(Icons.short_text),
+      selectedIcon: Icon(Icons.short_text),
+      label: '提示词',
     ),
     NavigationDestination(
       icon: Icon(Icons.photo_library_outlined),

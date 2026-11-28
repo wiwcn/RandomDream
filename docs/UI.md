@@ -81,8 +81,8 @@ UI 通过 `context.palette.surfaceContainerLow` 读取。`ColorScheme` 只保留
 
 | 位置 | Compose | Flutter |
 | --- | --- | --- |
-| 底部导航 - 梦境 | `Icons.AutoAwesome` | `Icons.auto_awesome_outlined` / `auto_awesome` |
-| 底部导航 - 创作 | `Icons.Edit` | `Icons.edit_outlined` / `edit` |
+| 底部导航 - 开始 | `Icons.AutoAwesome` | `Icons.play_circle_outline` / `play_circle` |
+| 底部导航 - 提示词 | `Icons.Edit` | `Icons.short_text` |
 | 底部导航 - 画廊 | `Icons.PhotoLibrary` | `Icons.photo_library_outlined` / `photo_library` |
 | 底部导航 - 模型 | `Icons.Inventory2` | `Icons.inventory_2_outlined` / `inventory_2` |
 | 底部导航 - 设置 | `Icons.Settings` | `Icons.settings_outlined` / `settings` |
@@ -97,12 +97,24 @@ UI 通过 `context.palette.surfaceContainerLow` 读取。`ColorScheme` 只保留
 
 ## 5. 与原项目的差异
 
-只有两处，均为产品结构差异，不是风格差异：
+只有三处，均为产品结构差异，不是风格差异：
 
 1. **底部导航**：原项目是 `NavHost` 栈式导航（聊天列表 → 详情），RandomDream 是五个平级页签，
    因此用 Material 3 `NavigationBar`（高 80 dp、指示器 `secondaryContainer`、图标 24 dp、标签 `labelMedium`）。
 2. **首页主操作**：原项目用 `ExtendedFloatingActionButton` 因为列表可无限滚动；RandomDream 首页
    只有一屏，FAB 会遮住状态卡片，改为预览卡下方 56 dp 全宽主按钮，位置与 `PrimaryLongButton` 一致。
+3. **首页是流程，不是仪表盘**：新用户必须先有模型、再有提示词才能生成，因此首页只放三件事——
+   预览、`下载模型` / `设置提示词` 两行状态、一个 `生成壁纸` 按钮。状态用勾选和右侧取值表达，
+   不再写说明句。
+
+## 5.1 文案规范
+
+界面文案只保留「名词 + 取值」，不写解释：
+
+- 行标题 ≤ 4 字（`主屏幕`、`锁屏`、`仅充电`、`间隔`、`负向`）。
+- 状态用两字词（`已设置` / `未设置`、`已安装` / `可选`、`不可用`）。
+- 不使用副标题、辅助说明、空状态长句；页面标题下不加一行描述。
+- 例外：删除、清空等不可逆操作保留一句后果说明（≤ 15 字）。
 
 ## 6. 截图管线
 

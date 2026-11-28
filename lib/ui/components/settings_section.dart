@@ -10,12 +10,12 @@ import '../theme/app_theme.dart';
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
     Key? key,
-    required this.title,
+    this.title,
     required this.children,
     this.trailing,
   }) : super(key: key);
 
-  final String title;
+  final String? title;
   final List<Widget> children;
   final Widget? trailing;
 
@@ -27,23 +27,24 @@ class SettingsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleSmall!.copyWith(
-                          color: palette.onSurfaceVariant,
-                        ),
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      title!,
+                      style: Theme.of(context).textTheme.titleSmall!.copyWith(
+                            color: palette.onSurfaceVariant,
+                          ),
+                    ),
                   ),
-                ),
-                if (trailing != null) trailing!,
-              ],
+                  if (trailing != null) trailing!,
+                ],
+              ),
             ),
-          ),
           Material(
             color: palette.surfaceContainerLow,
             borderRadius: AppRadius.mediumAll,

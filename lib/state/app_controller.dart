@@ -134,7 +134,7 @@ class AppController extends ChangeNotifier {
     if (isGenerating) return null;
     isGenerating = true;
     lastError = null;
-    statusMessage = '正在准备生成…';
+    statusMessage = '准备中';
     progress = const GenerationProgress(
       stage: GenerationStage.preparing,
       progress: 0.02,
@@ -193,12 +193,12 @@ class AppController extends ChangeNotifier {
         if (success) {
           await historyRepository.markApplied(record.id);
           records = historyRepository.records;
-          statusMessage = '壁纸已更新 · ${outcome.durationMs} ms';
+          statusMessage = '已应用';
         } else {
           statusMessage = wallpaperService.lastError ?? '壁纸替换失败';
         }
       } else {
-        statusMessage = '已生成 · ${outcome.durationMs} ms';
+        statusMessage = '已生成';
       }
       notifyListeners();
       return record;
@@ -220,7 +220,7 @@ class AppController extends ChangeNotifier {
     if (success) {
       await historyRepository.markApplied(record.id);
       records = historyRepository.records;
-      statusMessage = '已应用历史壁纸';
+      statusMessage = '已应用';
       notifyListeners();
     }
     return success;
@@ -247,7 +247,7 @@ class AppController extends ChangeNotifier {
     downloadingModelId = model.id;
     downloadProgress = null;
     marketError = null;
-    statusMessage = '正在下载 ${model.name}';
+    statusMessage = '下载中';
     notifyListeners();
     try {
       await downloadService.download(
@@ -258,7 +258,7 @@ class AppController extends ChangeNotifier {
           notifyListeners();
         },
       );
-      statusMessage = '${model.name} 下载完成';
+      statusMessage = '已下载';
     } catch (e) {
       marketError = e.toString();
       statusMessage = '下载失败';
@@ -303,7 +303,7 @@ class AppController extends ChangeNotifier {
     if (dir.existsSync()) {
       await dir.delete(recursive: true);
     }
-    statusMessage = '已删除 ${model.name}';
+    statusMessage = '已删除';
     refreshMarket();
   }
 
