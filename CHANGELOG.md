@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0 (2026-11-28)
+
+### Added
+- **9:16 竖屏壁纸**。此前生成固定 512×512 方形，不适合手机壁纸。现在输出尺寸由请求
+  驱动：native `pipeline.run()` 接收 width/height，按 8 对齐后动态构造
+  `{1,4,H/8,W/8}` latent，并打开 `Module::Config.shapeMutable` 允许会话按新形状重算。
+- 生成页新增尺寸选择（紧凑 Chip）：576×1024（9:16 竖屏，默认）、512×512（方形）、
+  448×800（轻量竖屏）。选择存入 `AppSettings.imageWidth/imageHeight`，随设置持久化。
+- 演示渲染器同步支持非正方形输出（ celestial body / 天气 / 颗粒按宽高比例绘制）。
+- logcat 输出 `RD: output WxH -> latent ...`，便于真机核对实际 latent 尺寸。
+
+### Changed
+- MNN 运行时入库路径由 `jniLibs/<abi>` 改为 `cpp/mnn/libs/<abi>`（文档同步）。
+
 ## 1.5.0 (2026-11-28)
 
 ### Added

@@ -25,9 +25,14 @@ QNN NPU (Hexagon V68+)  →  MNN CPU (NEON, W8)  →  MNN GPU (Vulkan/OpenCL)  �
 | `CMakeLists.txt` | 链接预编译 MNN 运行时 |
 
 **真渲染器已接入（默认编译）**。MNN 运行时以预编译 `.so` 形式随 APK 分发（位于
-`src/main/jniLibs/<abi>/`，来自 MNN 2.9.0 Android 包），native 层直接调用 MNN 官方
-SD 1.5 pipeline 出图，不再依赖任何外部 SDK。模型发现逻辑会在 `models/` 下定位已下载
-的 `MNN/stable-diffusion-v1-5-mnn` 包（自动识别 `general/` 子目录）。
+`src/main/cpp/mnn/libs/<abi>/`，由 CMake 链接打包，来自 MNN 2.9.0 Android 包），native 层
+直接调用 MNN 官方 SD 1.5 pipeline 出图，不再依赖任何外部 SDK。模型发现逻辑会在 `models/` 下
+定位已下载的 `MNN/stable-diffusion-v1-5-mnn` 包（自动识别 `general/` 子目录）。
+
+**输出尺寸由请求驱动**：`pipeline.run()` 接收 width/height，按 8 对齐（SD latent 为像素
+1/8）后动态构造 `{1,4,H/8,W/8}` latent；`Module::Config.shapeMutable = true` 允许会话
+按新形状重算。生成页提供三种预设：576×1024（9:16 竖屏，默认）、512×512（方形）、
+448×800（轻量竖屏）。logcat 中检索 `RD: output` 可确认真机实际采用的 latent 尺寸。
 
 - `mnn_cpu`：ARM NEON，通用后端，默认可用；
 - `mnn_gpu`：OpenCL / Vulkan，设置中可切换；
@@ -55,7 +60,7 @@ SD 1.5 pipeline 出图，不再依赖任何外部 SDK。模型发现逻辑会在
 
 | 项目 | 推荐值 |
 | --- | --- |
-| 输出分辨率 | 512×512 |
+| 输出分辨率 | 576×1024（9:16 竖屏）/ 512×512 方形 / 448×800 轻量竖屏 |
 | 采样步数 | 20（演示渲染器忽略） |
 | 模型内存上限 | ≤ 2048 MB |
 | 调度时机 | 23:00–06:00 且充电 |

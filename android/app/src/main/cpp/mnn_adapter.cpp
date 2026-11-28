@@ -173,7 +173,9 @@ GenerationOutput generate(const GenerationOptions& options) {
 
     try {
         diffusion::Pipeline pipeline(modelDir, backend, options.threads);
-        const bool ok = pipeline.run(options.prompt, outPath, options.seed, nullptr);
+        const bool ok = pipeline.run(options.prompt, outPath,
+                                     options.width, options.height,
+                                     options.seed, nullptr);
         if (g_cancelled.load()) {
             output.error = "Generation cancelled";
             return output;

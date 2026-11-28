@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants.dart';
+import '../../data/models/app_settings.dart';
 import '../../data/models/generation_record.dart';
 import '../../data/models/inference_backend.dart';
 import '../../state/app_controller.dart';
@@ -103,6 +105,18 @@ class _CreateScreenState extends State<CreateScreen> {
                   Padding(
                     padding: EdgeInsets.zero,
                     child: Text(
+                      '尺寸',
+                      style: text.titleMedium!.copyWith(
+                        color: palette.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _sizeSelector(),
+                  const SizedBox(height: 24),
+                  Padding(
+                    padding: EdgeInsets.zero,
+                    child: Text(
                       '后端',
                       style: text.titleMedium!.copyWith(
                         color: palette.onSurface,
@@ -124,6 +138,30 @@ class _CreateScreenState extends State<CreateScreen> {
           onPressed: busy ? null : _generate,
         ),
       ),
+    );
+  }
+
+  Widget _sizeSelector() {
+    final AppPalette palette = context.palette;
+    final AppSettings settings = widget.controller.settings;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: AppConstants.wallpaperSizes.map((WallpaperSize size) {
+        final bool selected =
+            settings.imageWidth == size.width && settings.imageHeight == size.height;
+        return ChoiceChip(
+          label: Text('${size.label} · ${size.summary}'),
+          selected: selected,
+          onSelected: (_) => widget.controller.updateSettings(
+            settings.copyWith(
+              imageWidth: size.width,
+              imageHeight: size.height,
+            ),
+          ),
+          selectedColor: palette.primary.withOpacity(0.15),
+        );
+      }).toList(),
     );
   }
 

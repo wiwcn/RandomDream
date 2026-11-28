@@ -91,7 +91,9 @@ bool Pipeline::load_modules(std::string modelPath) {
 
 
     Module::Config module_config;
-    module_config.shapeMutable = false;
+    // Wallpapers are portrait (9:16), so the latent H/W differ from the
+    // 64x64 square the graphs were exported with. Allow session reshaping.
+    module_config.shapeMutable = true;
     // module_config.rearrange = true;
     runtime_manager_.reset(Executor::RuntimeManager::createRuntimeManager(config));
 
@@ -183,29 +185,36 @@ VARP Pipeline::step_plms(VARP sample, VARP model_output, int index) {
     return prev_sample;
 }
 
-VARP Pipeline::unet(VARP text_embeddings, int seed, void (*onProgress)(int)) {
+VARP Pipeline::unet(VARP text_embeddings, int height, int width,
+                    int seed, void (*onProgress)(int)) {
     mModules[0].reset();
     std::mt19937 rng;
     rng.seed(seed >= 0 ? (unsigned)seed : (unsigned)std::random_device()());
     std::normal_distribution<float> normal(0, 1);
-    std::vector<float> initVal(16384);
+    // SD latent is 1/8 of the pixel size. Adjust to the requested wallpaper
+    // aspect ratio; both dimensions are guaranteed multiples of 8 by run().
+    const int latentH = height / 8;
+    const int latentW = width / 8;
+    const size_t latentElems = (size_t)4 * latentH * latentW;
+    printf("RD: output %dx%d -> latent 4x%dx%d (%zu floats)\n",
+           width, height, latentH, latentW, latentElems);
+    std::vector<float> initVal(latentElems);
 
 #ifdef MNN_DUMP_DATA
     std::ostringstream fileName;
     fileName << "random.txt";
     std::ifstream input(fileName.str().c_str());
-    for (int i = 0; i < 16384; ++i) {
+    for (size_t i = 0; i < latentElems; ++i) {
         input >> initVal[i];
     }
 #else
-    for (int i = 0; i < 16384; i++) {
+    for (size_t i = 0; i < latentElems; i++) {
         initVal[i] = normal(rng);
     }
 #endif
     
-    // VARP latentvar = _Const(initVal.data(), {1, 4, 64, 64}, NCHW);
-    VARP latentvar = _Input({1, 4, 64, 64}, NCHW, halide_type_of<float>());
-    memcpy((void *)latentvar->writeMap<int8_t>(), initVal.data(), 16384*sizeof(float));
+    VARP latentvar = _Input({1, 4, latentH, latentW}, NCHW, halide_type_of<float>());
+    memcpy((void *)latentvar->writeMap<int8_t>(), initVal.data(), latentElems*sizeof(float));
 
     VARP scalevar = _Input({1}, NCHW, halide_type_of<float>());
     auto scaleptr = scalevar->writeMap<float>();
@@ -300,7 +309,15 @@ VARP Pipeline::vae_decoder(VARP latent) {
 }
 
 bool Pipeline::run(const std::string& sentence, const std::string& img_name,
-                   int seed, void (*onProgress)(int)) {
+                   int width, int height, int seed, void (*onProgress)(int)) {
+    // SD VAE downsamples by 8; clamp to sensible portrait/landscape bounds.
+    if (width < 64) width = 64;
+    if (height < 64) height = 64;
+    if (width > 1536) width = 1536;
+    if (height > 1536) height = 1536;
+    width -= width % 8;
+    height -= height % 8;
+
     ClipTokenizer tok(mModelPath + "/vocab.json", mModelPath + "/merges.txt");
     if (!tok.valid()) {
         printf("Failed to load CLIP tokenizer from %s\n", mModelPath.c_str());
@@ -315,7 +332,7 @@ bool Pipeline::run(const std::string& sentence, const std::string& img_name,
     auto ids = tok.encode(sentence, 512);
     auto text_embeddings = text_encoder(ids);
 
-    auto latent = unet(text_embeddings, seed, onProgress);
+    auto latent = unet(text_embeddings, height, width, seed, onProgress);
     auto image = vae_decoder(latent);
     bool res = imwrite(img_name, image);
     if (res) {

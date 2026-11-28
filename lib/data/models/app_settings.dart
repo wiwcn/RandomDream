@@ -27,6 +27,8 @@ class AppSettings {
   final WeatherSource weatherSource;
   final String promptTemplate;
   final String negativePrompt;
+  final int imageWidth;
+  final int imageHeight;
 
   const AppSettings({
     this.autoRotate = false,
@@ -44,6 +46,8 @@ class AppSettings {
     this.promptTemplate =
         'a dreamlike landscape, cinematic light, highly detailed, wallpaper',
     this.negativePrompt = 'text, watermark, lowres, blurry, nsfw',
+    this.imageWidth = 576,
+    this.imageHeight = 1024,
   });
 
   AppSettings copyWith({
@@ -61,6 +65,8 @@ class AppSettings {
     WeatherSource? weatherSource,
     String? promptTemplate,
     String? negativePrompt,
+    int? imageWidth,
+    int? imageHeight,
   }) {
     return AppSettings(
       autoRotate: autoRotate ?? this.autoRotate,
@@ -77,6 +83,8 @@ class AppSettings {
       weatherSource: weatherSource ?? this.weatherSource,
       promptTemplate: promptTemplate ?? this.promptTemplate,
       negativePrompt: negativePrompt ?? this.negativePrompt,
+      imageWidth: imageWidth ?? this.imageWidth,
+      imageHeight: imageHeight ?? this.imageHeight,
     );
   }
 
@@ -103,6 +111,8 @@ class AppSettings {
         'weatherSource': weatherSource.id,
         'promptTemplate': promptTemplate,
         'negativePrompt': negativePrompt,
+        'imageWidth': imageWidth,
+        'imageHeight': imageHeight,
       };
 
   factory AppSettings.fromJson(Map<dynamic, dynamic> json) {
@@ -128,6 +138,8 @@ class AppSettings {
           'a dreamlike landscape, cinematic light, highly detailed, wallpaper',
       negativePrompt: json['negativePrompt'] as String? ??
           'text, watermark, lowres, blurry, nsfw',
+      imageWidth: json['imageWidth'] as int? ?? 576,
+      imageHeight: json['imageHeight'] as int? ?? 1024,
     );
   }
 }

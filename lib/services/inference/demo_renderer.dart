@@ -17,20 +17,21 @@ class DemoRenderer {
   static const String scheme = 'randomdream-demo';
 
   Future<String> render(GenerationRequest request, String directory) async {
-    final size = request.width;
+    final int width = request.width;
+    final int height = request.height;
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     final random = Random(request.seed);
     final palette = _paletteFor(request.context);
 
-    _drawSky(canvas, size, size, palette, random);
-    _drawCelestialBody(canvas, size, palette, request.context, random);
-    _drawHills(canvas, size, size, palette, random);
-    _drawWeather(canvas, size, palette, request.context, random);
-    _drawGrain(canvas, size, random);
+    _drawSky(canvas, width, height, palette, random);
+    _drawCelestialBody(canvas, width, height, palette, request.context, random);
+    _drawHills(canvas, width, height, palette, random);
+    _drawWeather(canvas, width, height, palette, request.context, random);
+    _drawGrain(canvas, width, height, random);
 
     final picture = recorder.endRecording();
-    final image = await picture.toImage(size, size);
+    final image = await picture.toImage(width, height);
     final byteData =
         await image.toByteData(format: ui.ImageByteFormat.png) as ByteData;
     final bytes = byteData.buffer.asUint8List();
@@ -113,12 +114,13 @@ class DemoRenderer {
     );
   }
 
-  static void _drawCelestialBody(ui.Canvas canvas, int size, _Palette palette,
-      WallpaperContext context, Random random) {
+  static void _drawCelestialBody(ui.Canvas canvas, int width, int height,
+      _Palette palette, WallpaperContext context, Random random) {
     final night = context.isNight ?? false;
-    final cx = size * (0.2 + random.nextDouble() * 0.6);
-    final cy = size * (0.16 + random.nextDouble() * 0.2);
-    final r = size * (night ? 0.06 : 0.1);
+    final minSide = min(width, height);
+    final cx = width * (0.2 + random.nextDouble() * 0.6);
+    final cy = height * (0.16 + random.nextDouble() * 0.2);
+    final r = minSide * (night ? 0.06 : 0.1);
     final paint = ui.Paint()..color = palette.accent.withOpacity(0.95);
     canvas.drawCircle(Offset(cx, cy), r, paint);
 
@@ -137,8 +139,8 @@ class DemoRenderer {
     if (night) {
       final starPaint = ui.Paint()..color = const Color(0xFFFFFFFF);
       for (var i = 0; i < 90; i++) {
-        final x = random.nextDouble() * size;
-        final y = random.nextDouble() * size * 0.6;
+        final x = random.nextDouble() * width;
+        final y = random.nextDouble() * height * 0.6;
         final sr = 0.4 + random.nextDouble() * 1.6;
         starPaint.color = Color.fromARGB(
           (120 + random.nextInt(135)).clamp(0, 255),
@@ -175,8 +177,8 @@ class DemoRenderer {
     }
   }
 
-  static void _drawWeather(ui.Canvas canvas, int size, _Palette palette,
-      WallpaperContext context, Random random) {
+  static void _drawWeather(ui.Canvas canvas, int width, int height,
+      _Palette palette, WallpaperContext context, Random random) {
     final condition = context.weatherCondition?.toLowerCase() ?? '';
     final isSnow = condition.contains('snow');
     final isRain = condition.contains('rain') || condition.contains('drizzle');
@@ -185,8 +187,8 @@ class DemoRenderer {
     final paint = ui.Paint()
       ..color = isSnow ? const Color(0xFFFFFFFF) : const Color(0xAACCDEFF);
     for (var i = 0; i < 70; i++) {
-      final x = random.nextDouble() * size;
-      final y = random.nextDouble() * size;
+      final x = random.nextDouble() * width;
+      final y = random.nextDouble() * height;
       if (isSnow) {
         canvas.drawCircle(Offset(x, y), 0.8 + random.nextDouble() * 2.2, paint);
       } else {
@@ -199,15 +201,15 @@ class DemoRenderer {
     }
   }
 
-  static void _drawGrain(ui.Canvas canvas, int size, Random random) {
+  static void _drawGrain(ui.Canvas canvas, int width, int height, Random random) {
     final paint = ui.Paint()
       ..color = const Color(0x0A000000)
       ..style = ui.PaintingStyle.fill;
     for (var i = 0; i < 400; i++) {
       canvas.drawRect(
         Rect.fromLTWH(
-          random.nextDouble() * size,
-          random.nextDouble() * size,
+          random.nextDouble() * width,
+          random.nextDouble() * height,
           1.2,
           1.2,
         ),
