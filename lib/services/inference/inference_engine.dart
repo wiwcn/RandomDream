@@ -63,24 +63,42 @@ abstract class InferenceEngine {
 }
 
 /// Selects the best available engine using the device capability report.
-/// Falls back to the deterministic demo renderer so the UI never dead-ends.
+///
+/// IMPORTANT: the deterministic demo renderer is a last resort ONLY for
+/// non-native platforms (desktop/web) or when the user explicitly requests it.
+/// On a native platform the MNN bridge is compiled into the APK, so a missing
+/// capability entry must never silently downgrade generation to fake wallpapers
+/// — that was the root cause of "only demo mode" reports. If the native bridge
+/// is genuinely broken, [MnnInferenceEngine] surfaces the real error instead.
 class InferenceEngineFactory {
-  InferenceEngineFactory(this._capabilities);
+  InferenceEngineFactory(this._capabilities, {this.nativeAvailable = true});
 
   final List<BackendCapability> _capabilities;
+  final bool nativeAvailable;
 
   InferenceEngine resolve(InferenceBackend preferred) {
+    // The user explicitly picked demo — respect that choice.
+    if (preferred == InferenceBackend.demoRenderer) {
+      return DemoInferenceEngine();
+    }
+
     final available = _capabilities
         .where((c) => c.available && c.backend != InferenceBackend.demoRenderer)
         .map((c) => c.backend)
         .toSet();
 
-    if (preferred != InferenceBackend.demoRenderer &&
-        available.contains(preferred)) {
+    if (available.contains(preferred)) {
       return MnnInferenceEngine(backend: preferred);
     }
+    // Pick the first reported hardware backend (MNN/QNN), never demo here.
     for (final backend in available) {
       return MnnInferenceEngine(backend: backend);
+    }
+    // No capability report at all (e.g. channel hiccup) but we are on a native
+    // platform with MNN bundled: still try the real engine with the requested
+    // backend. The native layer will report a concrete error if it fails.
+    if (nativeAvailable) {
+      return MnnInferenceEngine(backend: preferred);
     }
     return DemoInferenceEngine();
   }

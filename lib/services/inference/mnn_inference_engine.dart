@@ -68,12 +68,7 @@ class MnnInferenceEngine implements InferenceEngine {
           'startInference backend=${backend.id} promptLen=${request.composedPrompt.length} '
           'size=${request.width}x${request.height} seed=${request.seed}');
       final path = await _platform.startInference(payload);
-      debugLog.info('native', 'startInference returned length=${path?.length ?? 0}');
-      if (path == null || path.isEmpty) {
-        throw StateError(
-          '端侧推理未返回结果。请确认已导入模型包，或前往设置页改用演示渲染器。',
-        );
-      }
+      debugLog.info('native', 'startInference returned length=${path.length}');
       _progressTimer?.cancel();
       _progressTimer = null;
       onProgress?.call(const GenerationProgress(

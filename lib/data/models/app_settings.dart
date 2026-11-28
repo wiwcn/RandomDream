@@ -41,7 +41,7 @@ class AppSettings {
     this.nightStartHour = 23,
     this.nightEndHour = 6,
     this.maxModelMemoryMb = 2048,
-    this.preferredBackend = InferenceBackend.qnnNpu,
+    this.preferredBackend = InferenceBackend.mnnCpu,
     this.weatherSource = WeatherSource.offline,
     this.promptTemplate =
         'a dreamlike landscape, cinematic light, highly detailed, wallpaper',
@@ -130,7 +130,7 @@ class AppSettings {
       maxModelMemoryMb: json['maxModelMemoryMb'] as int? ?? 2048,
       preferredBackend: InferenceBackend.values.firstWhere(
         (b) => b.id == backendId,
-        orElse: () => InferenceBackend.qnnNpu,
+        orElse: () => InferenceBackend.mnnCpu,
       ),
       weatherSource:
           WeatherSourceX.fromId(json['weatherSource'] as String?),

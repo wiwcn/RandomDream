@@ -113,9 +113,26 @@ class RandomDreamPlatform {
     });
   }
 
-  /// Returns the generated file path on success.
-  Future<String?> startInference(Map<String, dynamic> request) =>
-      _invoke<String>('startInference', request);
+  /// Returns the generated file path on success. Unlike [_invoke], native
+  /// errors are rethrown with their real message (e.g. "未找到 SD 1.5 MNN 模型"
+  /// or "端侧推理库加载失败") so the UI can show the actual cause instead of a
+  /// generic failure that looks like demo mode.
+  Future<String> startInference(Map<String, dynamic> request) async {
+    if (!isNativeAvailable) {
+      throw StateError('当前平台不支持端侧推理');
+    }
+    try {
+      final result = await _channel.invokeMethod<String>('startInference', request);
+      if (result == null || result.isEmpty) {
+        throw StateError('端侧推理未返回结果');
+      }
+      return result;
+    } on MissingPluginException {
+      throw StateError('端侧推理插件未注册');
+    } on PlatformException catch (e) {
+      throw StateError(e.message ?? '端侧推理失败 (${e.code})');
+    }
+  }
 
   Future<void> cancelInference() => _invoke<void>('cancelInference');
 

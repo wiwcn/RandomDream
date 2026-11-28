@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.2 (2026-11-28)
+
+### Fixed — 真机始终走演示模式
+- **根因**：capability 上报完全依赖 `System.loadLibrary` 静默成功；so 一旦加载失败，
+  异常被 `catch (UnsatisfiedLinkError)` 吞掉 → capability 为空 → `InferenceEngineFactory`
+  落到 `DemoInferenceEngine`，用户只看到演示渲染且无从得知原因。默认后端又设为未编译的
+  `qnnNpu`，加剧混乱。
+- `InferenceBridge` 改为按依赖顺序显式加载全部 native so，记录每个库的真实错误，并通过
+  `diagnostic` 上报；`deviceCapabilities()` 在加载失败时仍返回 `mnn_cpu` 条目（标为不可用）
+  并把错误写进 reason，UI/日志可见，不再静默退回演示。
+- `InferenceEngineFactory.resolve()`：原生平台上即使 capability 缺失也尝试真引擎，演示渲染
+  仅在用户明确选择或非原生平台时启用。`startInference` 改为透传 native 错误消息。
+- 默认后端由 `qnnNpu` 改为 `mnnCpu`；`isDemo` 判定与后端优先级同步修正。
+- 首页模型清单只把 **MNN** 包算作"已安装"（NPU `.dlc` 包需未编译的 QNN SDK，之前会被误判），
+  未安装时明确显示「需下载 SD 1.5 · MNN」。
+
 ## 0.1.1 (2026-11-28)
 
 ### Added

@@ -103,9 +103,14 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
 
     private fun deviceCapabilities(): List<Map<String, Any?>> {
         val list = mutableListOf<Map<String, Any?>>()
-        // MNN SD pipeline is bundled in this build. Report CPU always; GPU
-        // as an opt-in so setup never depends on OpenCL availability.
-        if (InferenceBridge.isMnnAvailable()) {
+        val nativeOk = InferenceBridge.isAvailable
+        val diagnostic = InferenceBridge.diagnostic
+
+        // The MNN runtime is bundled in every release APK. Report the CPU
+        // backend as available whenever the native libs loaded, so the app
+        // actually attempts real inference instead of silently using the demo.
+        // GPU is opt-in (OpenCL may be absent on some devices).
+        if (nativeOk) {
             list.add(
                 mapOf(
                     "backend" to "mnn_cpu",
@@ -120,6 +125,18 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
                     "available" to true,
                     "reason" to "MNN SD 1.5 · OpenCL / Vulkan",
                     "estimatedMemoryMb" to 2048,
+                ),
+            )
+        } else {
+            // Native libs failed to load. Still surface mnn_cpu as a capability
+            // but mark it unavailable WITH the real error in reason, so the UI
+            // shows the cause instead of silently switching to "demo mode".
+            list.add(
+                mapOf(
+                    "backend" to "mnn_cpu",
+                    "available" to false,
+                    "reason" to "端侧推理库不可用：$diagnostic",
+                    "estimatedMemoryMb" to 0,
                 ),
             )
         }
@@ -142,6 +159,7 @@ class RandomDreamPlugin(private val activity: Activity) : MethodChannel.MethodCa
                 ),
             )
         }
+        android.util.Log.w("RandomDream", "deviceCapabilities: nativeOk=$nativeOk $diagnostic")
         return list
     }
 

@@ -74,14 +74,14 @@ class AppController extends ChangeNotifier {
       model.isInstalledAt('$modelsDirectory/${model.id}');
 
   bool get isDemo => !platform.isNativeAvailable ||
-      capabilities.every((c) => c.backend == InferenceBackend.demoRenderer);
+      settings.preferredBackend == InferenceBackend.demoRenderer;
 
   BackendCapability? get activeCapability {
     for (final backend in <InferenceBackend>[
       settings.preferredBackend,
-      InferenceBackend.qnnNpu,
-      InferenceBackend.mnnGpu,
       InferenceBackend.mnnCpu,
+      InferenceBackend.mnnGpu,
+      InferenceBackend.qnnNpu,
     ]) {
       for (final capability in capabilities) {
         if (capability.backend == backend && capability.available) {
@@ -181,8 +181,10 @@ class AppController extends ChangeNotifier {
         'promptLen=${request.composedPrompt.length}',
       );
 
-      final engine = InferenceEngineFactory(capabilities)
-          .resolve(settings.preferredBackend);
+      final engine = InferenceEngineFactory(
+        capabilities,
+        nativeAvailable: platform.isNativeAvailable,
+      ).resolve(settings.preferredBackend);
       final outcome = await engine.generate(
         request,
         outputDirectory: outputDirectory,

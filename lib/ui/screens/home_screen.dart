@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models/generation_record.dart';
+import '../../data/models/inference_backend.dart';
 import '../../data/models/market_model.dart';
 import '../../state/app_controller.dart';
 import '../components/page_header.dart';
@@ -40,8 +41,15 @@ class HomeScreen extends StatelessWidget {
     final AppPalette palette = context.palette;
     final GenerationRecord? latest =
         controller.records.isEmpty ? null : controller.records.first;
-    final bool hasModel = controller.marketModels
-        .any((MarketModel model) => controller.isModelInstalled(model));
+    // Only an MNN SD 1.5 package can be loaded by the bundled renderer. NPU
+    // (.dlc) packages require a QNN SDK that is not compiled into this build,
+    // so counting those as "installed" would falsely mark setup complete.
+    final bool hasModel = controller.marketModels.any(
+      (MarketModel model) =>
+          (model.backend == InferenceBackend.mnnCpu ||
+              model.backend == InferenceBackend.mnnGpu) &&
+          controller.isModelInstalled(model),
+    );
     final bool hasPrompt = controller.settings.promptTemplate.trim().isNotEmpty;
     final bool busy = controller.isGenerating;
 
@@ -101,7 +109,7 @@ class HomeScreen extends StatelessWidget {
                       _FlowRow(
                         number: '1',
                         title: '下载模型',
-                        value: hasModel ? '已安装' : '可选',
+                        value: hasModel ? '已安装' : '需下载 SD 1.5 · MNN',
                         done: hasModel,
                         onTap: () => onIndexChanged(3),
                       ),
