@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models/app_settings.dart';
-import '../../data/models/inference_backend.dart';
 import '../../state/app_controller.dart';
+import '../components/page_header.dart';
+import '../components/setting_item.dart';
+import '../components/settings_section.dart';
 import '../theme/app_theme.dart';
 
-/// Settings screen modeled 1:1 after GPT Mobile's SettingScreen:
-/// a plain top app bar, a large headline, and grouped SettingSections whose
-/// items are transparent ListTiles with trailing arrows - no cards, no glass.
-class SettingsScreen extends StatefulWidget {
+/// Settings tab, a direct port of GPT Mobile's `SettingScreen`: stacked
+/// `SettingsSection` groups with 24 dp spacing, plain rows and trailing
+/// controls, no cards inside cards.
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     Key? key,
     required this.controller,
@@ -18,490 +20,430 @@ class SettingsScreen extends StatefulWidget {
   final AppController controller;
   final ValueChanged<int> onIndexChanged;
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
+  AppSettings get _settings => controller.settings;
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  late final TextEditingController _prompt;
-  late final TextEditingController _negative;
-
-  @override
-  void initState() {
-    super.initState();
-    _prompt =
-        TextEditingController(text: widget.controller.settings.promptTemplate);
-    _negative =
-        TextEditingController(text: widget.controller.settings.negativePrompt);
-  }
-
-  @override
-  void dispose() {
-    _prompt.dispose();
-    _negative.dispose();
-    super.dispose();
-  }
-
-  Future<void> _update(AppSettings next) =>
-      widget.controller.updateSettings(next);
+  void _update(AppSettings next) => controller.updateSettings(next);
 
   @override
   Widget build(BuildContext context) {
-    final settings = widget.controller.settings;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final decision = widget.controller.scheduler.evaluate(
-      settings,
-      widget.controller.deviceInfo,
-    );
-    final device = widget.controller.deviceInfo;
-    final isDark = theme.brightness == Brightness.dark;
-    final containerLow = isDark
-        ? AppTheme.darkSurfaceContainerLow
-        : AppTheme.lightSurfaceContainerLow;
+    final AppPalette palette = context.palette;
+    final TextTheme text = Theme.of(context).textTheme;
+    final AppSettings settings = _settings;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
+    return PageScaffold(
+      title: '设置',
+      subtitle: '全部推理在设备本地完成',
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-            child: Text('设置',
-                style: theme.textTheme.headlineSmall?.copyWith(fontSize: 28)),
-          ),
-
-          // Device & inference capabilities.
-          _Section(
-            title: '设备与推理能力',
-            color: containerLow,
+          SettingsSection(
+            title: '壁纸',
             children: <Widget>[
-              _InfoRow(
-                icon: Icons.devices,
-                title: '${device['model'] ?? '未知设备'}',
-                subtitle: 'SoC: ${device['soc'] ?? 'unknown'} · '
-                    '充电: ${device['isCharging'] == true ? '是' : '否'} · '
-                    '电量: ${device['batteryLevel'] ?? '-'}',
+              SettingItem(
+                leading: const Icon(Icons.home_outlined),
+                title: '应用到主屏幕',
+                trailing: Switch(
+                  value: settings.applyToHomeScreen,
+                  onChanged: (bool value) =>
+                      _update(settings.copyWith(applyToHomeScreen: value)),
+                ),
               ),
-              ...widget.controller.capabilities.map(
-                (c) => _InfoRow(
-                  icon: c.available
-                      ? Icons.check_circle
-                      : Icons.remove_circle_outline,
-                  iconColor: c.available ? scheme.primary : null,
-                  title: c.backend.label,
-                  subtitle: c.reason,
+              const SectionDivider(),
+              SettingItem(
+                leading: const Icon(Icons.lock_outline),
+                title: '应用到锁屏',
+                trailing: Switch(
+                  value: settings.applyToLockScreen,
+                  onChanged: (bool value) =>
+                      _update(settings.copyWith(applyToLockScreen: value)),
                 ),
               ),
             ],
           ),
-
-          // Auto generation.
-          _Section(
+          const SizedBox(height: 24),
+          SettingsSection(
             title: '自动生成',
-            color: containerLow,
             children: <Widget>[
-              _SwitchRow(
+              SettingItem(
+                leading: const Icon(Icons.autorenew),
                 title: '自动轮换壁纸',
-                subtitle: '按设定间隔在后台生成并替换',
-                value: settings.autoRotate,
-                onChanged: (v) => _update(settings.copyWith(autoRotate: v)),
+                description: '按固定间隔在后台生成并替换',
+                trailing: Switch(
+                  value: settings.autoRotate,
+                  onChanged: (bool value) =>
+                      _update(settings.copyWith(autoRotate: value)),
+                ),
               ),
+              const SectionDivider(),
               _SliderRow(
                 title: '轮换间隔',
-                value: settings.rotateIntervalMinutes.toDouble().clamp(15, 720),
+                valueLabel: '${settings.rotateIntervalMinutes} 分钟',
+                value: settings.rotateIntervalMinutes.toDouble(),
                 min: 15,
-                max: 720,
-                divisions: 47,
-                label: '${settings.rotateIntervalMinutes} 分钟',
-                onChanged: (v) => _update(
-                    settings.copyWith(rotateIntervalMinutes: v.round())),
+                max: 180,
+                divisions: 11,
+                onChanged: (double value) => _update(
+                  settings.copyWith(rotateIntervalMinutes: value.round()),
+                ),
               ),
-              _SwitchRow(
+              const SectionDivider(),
+              SettingItem(
+                leading: const Icon(Icons.battery_charging_full),
                 title: '仅在充电时生成',
-                subtitle: '避免推理消耗电池',
-                value: settings.onlyWhenCharging,
-                onChanged: (v) =>
-                    _update(settings.copyWith(onlyWhenCharging: v)),
+                description: '深夜插电时调度，第二天早上换新',
+                trailing: Switch(
+                  value: settings.onlyWhenCharging,
+                  onChanged: (bool value) =>
+                      _update(settings.copyWith(onlyWhenCharging: value)),
+                ),
               ),
-              _SwitchRow(
-                title: '仅在深夜生成',
-                subtitle: '${settings.nightStartHour}:00 – ${settings.nightEndHour}:00',
-                value: settings.onlyAtNight,
-                onChanged: (v) => _update(settings.copyWith(onlyAtNight: v)),
+              const SectionDivider(),
+              SettingItem(
+                leading: const Icon(Icons.bedtime_outlined),
+                title: '仅在夜间生成',
+                trailing: Switch(
+                  value: settings.onlyAtNight,
+                  onChanged: (bool value) =>
+                      _update(settings.copyWith(onlyAtNight: value)),
+                ),
               ),
-              _InfoRow(
-                icon: Icons.schedule,
-                title: '当前调度判断',
-                subtitle: '${decision.canRun ? '允许' : '暂缓'}：${decision.reason}',
-                iconColor: decision.canRun ? scheme.primary : Colors.orange,
-              ),
-              _ActionRow(
-                icon: Icons.battery_saver,
-                title: '忽略电池优化',
-                subtitle: '保证后台任务在深夜仍可运行',
-                onTap: () => widget.controller.platform
-                    .requestIgnoreBatteryOptimizations(),
-              ),
-            ],
-          ),
-
-          // Wallpaper & context.
-          _Section(
-            title: '壁纸与上下文',
-            color: containerLow,
-            children: <Widget>[
-              _SwitchRow(
-                title: '注入天气 / 时间 / 季节',
-                value: settings.contextAware,
-                onChanged: (v) => _update(settings.copyWith(contextAware: v)),
-              ),
-              _SwitchRow(
-                title: '应用到主屏幕',
-                value: settings.applyToHomeScreen,
-                onChanged: (v) =>
-                    _update(settings.copyWith(applyToHomeScreen: v)),
-              ),
-              _SwitchRow(
-                title: '应用到锁屏',
-                value: settings.applyToLockScreen,
-                onChanged: (v) =>
-                    _update(settings.copyWith(applyToLockScreen: v)),
-              ),
-              _DropdownRow<WeatherSource>(
-                icon: Icons.cloud_outlined,
-                title: '天气数据源',
-                subtitle: '联网可获取实时天气；离线时使用手动条件',
-                value: settings.weatherSource,
-                items: WeatherSource.values,
-                label: (s) => s.label,
-                onChanged: (v) => _update(settings.copyWith(weatherSource: v)),
+              const SectionDivider(),
+              SettingItem(
+                leading: const Icon(Icons.nights_stay_outlined),
+                title: '夜间时段',
+                description:
+                    '${_hour(settings.nightStartHour)} – ${_hour(settings.nightEndHour)}',
+                showChevron: true,
+                onTap: () => _pickNightWindow(context),
               ),
             ],
           ),
-
-          // Model & resources.
-          _Section(
-            title: '模型与资源',
-            color: containerLow,
+          const SizedBox(height: 24),
+          SettingsSection(
+            title: '生成',
             children: <Widget>[
-              _DropdownRow<InferenceBackend>(
-                icon: Icons.bolt,
-                title: '首选推理后端',
-                value: settings.preferredBackend,
-                items: InferenceBackend.values,
-                label: (b) => b.shortLabel,
-                onChanged: (v) =>
-                    _update(settings.copyWith(preferredBackend: v)),
+              SettingItem(
+                leading: const Icon(Icons.wb_sunny_outlined),
+                title: '注入环境元素',
+                description: '把季节、时段、天气写入提示词',
+                trailing: Switch(
+                  value: settings.contextAware,
+                  onChanged: (bool value) =>
+                      _update(settings.copyWith(contextAware: value)),
+                ),
               ),
+              const SectionDivider(),
+              SettingItem(
+                leading: const Icon(Icons.cloud_outlined),
+                title: '天气来源',
+                description: settings.weatherSource.label,
+                showChevron: true,
+                onTap: () => _pickWeatherSource(context),
+              ),
+              const SectionDivider(),
               _SliderRow(
                 title: '模型内存上限',
-                value: settings.maxModelMemoryMb.toDouble().clamp(512, 2048),
-                min: 512,
-                max: 2048,
-                divisions: 6,
-                label: '${settings.maxModelMemoryMb} MB',
-                onChanged: (v) =>
-                    _update(settings.copyWith(maxModelMemoryMb: v.round())),
-              ),
-              _ActionRow(
-                icon: Icons.folder_open_outlined,
-                title: '导入本地模型包',
-                subtitle: '支持 .mnn / .dlc，导入后优先使用端侧推理',
-                onTap: () => _showImportHint(context),
+                valueLabel: '${settings.maxModelMemoryMb} MB',
+                value: settings.maxModelMemoryMb.toDouble(),
+                min: 1024,
+                max: 4096,
+                divisions: 12,
+                onChanged: (double value) => _update(
+                  settings.copyWith(maxModelMemoryMb: value.round()),
+                ),
               ),
             ],
           ),
-
-          // Prompt templates.
-          _Section(
-            title: '默认提示词',
-            color: containerLow,
+          const SizedBox(height: 24),
+          SettingsSection(
+            title: '提示词',
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: TextField(
-                  controller: _prompt,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(labelText: '正向提示词'),
-                  onChanged: (v) =>
-                      _update(settings.copyWith(promptTemplate: v)),
+              SettingItem(
+                leading: const Icon(Icons.text_fields),
+                title: '提示词模板',
+                description: settings.promptTemplate,
+                showChevron: true,
+                onTap: () => _editPrompt(
+                  context,
+                  title: '提示词模板',
+                  initial: settings.promptTemplate,
+                  onSave: (String value) =>
+                      _update(settings.copyWith(promptTemplate: value)),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: TextField(
-                  controller: _negative,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(labelText: '负向提示词'),
-                  onChanged: (v) =>
-                      _update(settings.copyWith(negativePrompt: v)),
+              const SectionDivider(),
+              SettingItem(
+                leading: const Icon(Icons.block),
+                title: '负向提示',
+                description: settings.negativePrompt,
+                showChevron: true,
+                onTap: () => _editPrompt(
+                  context,
+                  title: '负向提示',
+                  initial: settings.negativePrompt,
+                  onSave: (String value) =>
+                      _update(settings.copyWith(negativePrompt: value)),
                 ),
               ),
             ],
           ),
-
-          // About card (primaryContainer tonal).
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(20),
+          const SizedBox(height: 24),
+          SettingsSection(
+            title: '关于',
+            children: <Widget>[
+              const SettingItem(
+                leading: Icon(Icons.info_outline),
+                title: '版本',
+                description: '1.2.0 (3) · Flutter 3.0',
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Icon(Icons.auto_awesome,
-                        color: scheme.onPrimaryContainer, size: 22),
-                      const SizedBox(width: 12),
-                      Text('RandomDream 1.0.0',
-                          style: TextStyle(
-                            color: scheme.onPrimaryContainer,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          )),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '完全在设备端生成壁纸：提示词来自你，画面元素来自当下的天气、时间与季节。'
-                    '同一组合不会重复出现。模型权重与生成结果均不离开设备。',
-                    style: TextStyle(
-                      color: scheme.onPrimaryContainer.withOpacity(0.9),
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '推理层参考 MNN / QNN 架构思路独立实现，未复用 Local Dream 代码（CC BY-NC）。',
-                    style: TextStyle(
-                      color: scheme.onPrimaryContainer.withOpacity(0.75),
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
+              const SectionDivider(),
+              SettingItem(
+                leading: const Icon(Icons.devices_other),
+                title: '设备',
+                description: controller.deviceInfo.isEmpty
+                    ? '读取中…'
+                    : controller.deviceInfo.entries
+                        .take(2)
+                        .map((MapEntry<String, dynamic> e) =>
+                            '${e.key}: ${e.value}')
+                        .join(' · '),
               ),
-            ),
+              const SectionDivider(),
+              SettingItem(
+                leading: const Icon(Icons.code),
+                title: '开源许可',
+                description: 'MIT License',
+                showChevron: true,
+                onTap: () => _showLicense(context),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
-
-  void _showImportHint(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('导入模型包'),
-        content: const Text(
-          '在 Android 上通过系统文件选择器选择 .mnn 或 .dlc 模型包。'
-          'RandomDream 使用 mmap 映射权重，不会把模型复制进 Java 堆。'
-          '当前构建尚未接入文件选择器 UI，可通过平台通道 importModel 调用。',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('知道了'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// -- GPT Mobile-style grouped settings ------------------------------------
-
-class _Section extends StatelessWidget {
-  const _Section({
-    required this.title,
-    required this.color,
-    required this.children,
-  });
-
-  final String title;
-  final Color color;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          const SizedBox(height: 16),
+          Center(
             child: Text(
-              title,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
+              'RandomDream · 每次点亮都是新的一张',
+              style: text.labelSmall!.copyWith(color: palette.onSurfaceVariant),
             ),
-          ),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(children: children),
           ),
         ],
       ),
     );
   }
-}
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.iconColor,
-  });
+  String _hour(int hour) => '${hour.toString().padLeft(2, '0')}:00';
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color? iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: <Widget>[
-          Icon(icon,
-              size: 20,
-              color: iconColor ?? Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 16),
-          Expanded(
+  Future<void> _pickWeatherSource(BuildContext context) async {
+    final AppPalette palette = context.palette;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: palette.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Text(title, style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(height: 2),
-                Text(subtitle,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                  child: Text(
+                    '天气来源',
+                    style: Theme.of(sheetContext).textTheme.headlineSmall,
+                  ),
+                ),
+                for (final WeatherSource source in WeatherSource.values)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _ChoiceTile(
+                      title: source.label,
+                      selected: _settings.weatherSource == source,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _update(_settings.copyWith(weatherSource: source));
+                      },
+                    ),
+                  ),
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickNightWindow(BuildContext context) async {
+    final AppPalette palette = context.palette;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: palette.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                  child: Text(
+                    '夜间时段',
+                    style: Theme.of(sheetContext).textTheme.headlineSmall,
+                  ),
+                ),
+                _SliderRow(
+                  title: '开始',
+                  valueLabel: _hour(_settings.nightStartHour),
+                  value: _settings.nightStartHour.toDouble(),
+                  min: 20,
+                  max: 23,
+                  divisions: 3,
+                  onChanged: (double value) => _update(
+                    _settings.copyWith(nightStartHour: value.round()),
+                  ),
+                ),
+                _SliderRow(
+                  title: '结束',
+                  valueLabel: _hour(_settings.nightEndHour),
+                  value: _settings.nightEndHour.toDouble(),
+                  min: 4,
+                  max: 9,
+                  divisions: 5,
+                  onChanged: (double value) => _update(
+                    _settings.copyWith(nightEndHour: value.round()),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _editPrompt(
+    BuildContext context, {
+    required String title,
+    required String initial,
+    required ValueChanged<String> onSave,
+  }) async {
+    final TextEditingController field = TextEditingController(text: initial);
+    final String? result = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: field,
+          maxLines: 4,
+          minLines: 3,
+          decoration: const InputDecoration(hintText: '输入提示词'),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(field.text),
+            child: const Text('保存'),
+          ),
         ],
       ),
     );
+    field.dispose();
+    if (result != null && result.trim().isNotEmpty) {
+      onSave(result.trim());
+    }
   }
-}
 
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-      title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
-      subtitle: Text(subtitle,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
-    );
-  }
-}
-
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.title,
-    this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String? subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SwitchListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
-      subtitle: subtitle == null
-          ? null
-          : Text(subtitle!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      value: value,
-      onChanged: onChanged,
+  Future<void> _showLicense(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('MIT License'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'Copyright (c) 2026 RandomDream\n\n'
+            'Permission is hereby granted, free of charge, to any person '
+            'obtaining a copy of this software and associated documentation '
+            'files (the "Software"), to deal in the Software without '
+            'restriction, including without limitation the rights to use, '
+            'copy, modify, merge, publish, distribute, sublicense, and/or '
+            'sell copies of the Software, and to permit persons to whom the '
+            'Software is furnished to do so, subject to the following '
+            'conditions:\n\n'
+            'The above copyright notice and this permission notice shall be '
+            'included in all copies or substantial portions of the Software.',
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _SliderRow extends StatelessWidget {
   const _SliderRow({
+    Key? key,
     required this.title,
+    required this.valueLabel,
     required this.value,
     required this.min,
     required this.max,
     required this.divisions,
-    required this.label,
     required this.onChanged,
-  });
+  }) : super(key: key);
 
   final String title;
+  final String valueLabel;
   final double value;
   final double min;
   final double max;
   final int divisions;
-  final String label;
   final ValueChanged<double> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final AppPalette palette = context.palette;
+    final TextTheme text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Text(title, style: Theme.of(context).textTheme.bodyMedium),
-              Text(label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w600)),
+              Expanded(
+                child: Text(
+                  title,
+                  style: text.bodyLarge!.copyWith(color: palette.onSurface),
+                ),
+              ),
+              Text(
+                valueLabel,
+                style: text.labelLarge!.copyWith(color: palette.primary),
+              ),
             ],
           ),
+          const SizedBox(height: 4),
           Slider(
-            value: value,
+            value: value.clamp(min, max),
             min: min,
             max: max,
             divisions: divisions,
+            label: valueLabel,
             onChanged: onChanged,
           ),
         ],
@@ -510,45 +452,48 @@ class _SliderRow extends StatelessWidget {
   }
 }
 
-class _DropdownRow<T> extends StatelessWidget {
-  const _DropdownRow({
-    required this.icon,
+class _ChoiceTile extends StatelessWidget {
+  const _ChoiceTile({
+    Key? key,
     required this.title,
-    this.subtitle,
-    required this.value,
-    required this.items,
-    required this.label,
-    required this.onChanged,
-  });
+    required this.selected,
+    required this.onTap,
+  }) : super(key: key);
 
-  final IconData icon;
   final String title;
-  final String? subtitle;
-  final T value;
-  final List<T> items;
-  final String Function(T) label;
-  final ValueChanged<T> onChanged;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-      title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
-      subtitle: subtitle == null
-          ? null
-          : Text(subtitle!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      trailing: DropdownButton<T>(
-        value: value,
-        underline: const SizedBox.shrink(),
-        items: items
-            .map((e) => DropdownMenuItem<T>(value: e, child: Text(label(e))))
-            .toList(),
-        onChanged: (v) {
-          if (v != null) onChanged(v);
-        },
+    final AppPalette palette = context.palette;
+    return Material(
+      color:
+          selected ? palette.secondaryContainer : palette.surfaceContainerHigh,
+      borderRadius: AppRadius.smallAll,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium!.copyWith(
+                        color: selected
+                            ? palette.onSecondaryContainer
+                            : palette.onSurface,
+                      ),
+                ),
+              ),
+              if (selected)
+                Icon(Icons.check,
+                    size: 20, color: palette.onSecondaryContainer),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -4,19 +4,28 @@
 
 RandomDream 是一款完全在设备端推理的壁纸应用。它把你的提示词与当下的**天气、时间、季节**组合成上下文提示词，在手机本地生成图像，并自动替换主屏幕 / 锁屏壁纸。没有云端请求，没有账号，生成结果不离开设备。
 
-> 状态：**v1.1.0 — 可运行的架构骨架 + 完整演示渲染器 + 模型下载市场**。端侧扩散模型管道以可插拔适配层形式提供，导入模型并启用原生后端后即可切换到真实推理。
+> 状态：**v1.2.0 — 可运行的架构骨架 + 完整演示渲染器 + 模型下载市场 + Material You 界面**。
+> 端侧扩散模型管道以可插拔适配层形式提供，导入模型并启用原生后端后即可切换到真实推理。
 
 ## 界面截图
 
-| 壁纸 | 创作 |
-| --- | --- |
-| ![壁纸页](screenshots/01_home.png) | ![创作页](screenshots/02_create.png) |
+界面按 [GPT Mobile](https://github.com/Taewan-P/gpt_mobile) 的 Compose 源码逐值复刻：同一套
+Material Theme Builder 配色、同一套 12 / 20 / 28 dp 圆角、同一套 Material 3 字阶。
+逐项对照见 [docs/UI.md](docs/UI.md)。
 
-| 历史 | 模型市场 |
+| 梦境 | 创作 |
 | --- | --- |
-| ![历史页](screenshots/03_history.png) | ![模型市场页](screenshots/04_models.png) |
+| ![梦境页](screenshots/01_home.png) | ![创作页](screenshots/02_create.png) |
 
-![设置页](screenshots/05_settings.png)
+| 画廊 | 模型市场 |
+| --- | --- |
+| ![画廊页](screenshots/03_history.png) | ![模型市场页](screenshots/04_models.png) |
+
+| 设置 | 深色模式 |
+| --- | --- |
+| ![设置页](screenshots/05_settings.png) | ![深色模式](screenshots/06_home_dark.png) |
+
+截图由 `test/screenshots_test.dart` 在 393 × 852 dp @3x 下生成（1179 × 2556 px），无真机也可以复现。
 
 ---
 
@@ -137,7 +146,8 @@ flowchart LR
     SCH --> J[Night / Charging Job]
 ```
 
-详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与 [docs/INFERENCE.md](docs/INFERENCE.md)。
+详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/INFERENCE.md](docs/INFERENCE.md) 与
+[docs/UI.md](docs/UI.md)（界面逐值对照）。
 
 ## 隐私设计
 

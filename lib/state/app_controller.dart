@@ -87,6 +87,17 @@ class AppController extends ChangeNotifier {
     return null;
   }
 
+  /// Capability used for display and selection. Falls back to the built-in
+  /// demo renderer so the UI always has a coherent active backend, even before
+  /// the native bridge reports (or when no model is installed).
+  BackendCapability get effectiveCapability =>
+      activeCapability ??
+      const BackendCapability(
+        backend: InferenceBackend.demoRenderer,
+        available: true,
+        reason: '内置演示渲染器，无需下载模型',
+      );
+
   Future<void> initialize() async {
     if (isInitialized) return;
     settings = await settingsRepository.load();
